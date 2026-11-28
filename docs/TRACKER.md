@@ -218,6 +218,18 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
 - **System fonts:** no external font, so pages load on poor venue Wi-Fi.
 - **Actions pinned to commit hashes:** the repo is public; Dependabot proposes updates weekly.
 
+- **Late games (owner, 2026-11-28):** a referee can never start a game before its time (1
+  minute grace; admins can), but can start it any time after, when the teams are ready. Nothing
+  is rewritten: each game that has not started gets an expected start (`projection.py`: court
+  and team changeovers of 3 minutes, games run at most 12 minutes, knockout games wait for what
+  they need) and screens show "Running late · about h:mm" when it is 3+ minutes behind; a court
+  that catches up is back on time by itself. Sabha comes first: a game due before Sabha that
+  can no longer finish before it starts waits until Sabha ends (judge screen says so; an admin
+  can "Start anyway"). The bracket fills a group's places as soon as its top four cannot change
+  (`standings.settled_groups`: the only games left are between teams that would still have
+  fewer wins than the fourth team after winning them all); R16 games of other groups never
+  waited. Slack before Sabha: ~58 min (32-33 teams), ~41 (34-36), ~24 (37-39), ~12 (40-42).
+
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
 - [x] **M1 Data model + team import** (Stage 1)
@@ -243,6 +255,10 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   local stack (DynamoDB Local), secret scan.
 
 ## Session log
+- 2026-11-28: Owner asked how late starts work. Built: late starts allowed (already were),
+  expected start times for running-late games on every screen, Sabha hold for games that would
+  run into it (admin override), bracket places filled early for settled groups. Branch
+  `feature/running-late`.
 - 2026-11-23 (afternoon): The owner imported the export after the deploy: 72 active, 4 logins
   kept, the 2 old duplicate records stay off; `feature/import-without-misid` fast-forwarded
   into main. Owner: import every column; first name + last name + email is the key; players

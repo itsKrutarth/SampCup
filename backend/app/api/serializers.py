@@ -11,6 +11,10 @@ from app.models import (
     Team,
     Volunteer,
 )
+from app.services import scoring
+from app.services.projection import expected_starts, running_late
+from app.services.schedule import day_timing
+from app.services.tournament import get_tournament, tournament_time
 from app.store import Store
 
 PLACES = {"1": "1st", "2": "2nd", "3": "3rd", "4": "4th"}
@@ -91,10 +95,23 @@ def announcement_out(item: Announcement) -> dict[str, Any]:
 
 
 class Lookup:
-    """Per-request access to teams and players, loaded once, for building responses."""
+    """Per-request access to teams, players and games, loaded once, for building responses."""
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, matches: list[Match] | None = None) -> None:
         self.store = store
+        self._matches = matches
+
+    @cached_property
+    def expected(self) -> dict[int, datetime]:
+        """When each game that has not started can now be expected to start
+        (app.services.projection), or nothing before there is a schedule."""
+        matches = self.store.all(Match) if self._matches is None else self._matches
+        tournament = get_tournament(self.store)
+        numbered = sum(t.team_number is not None for t in self.teams.values())
+        timing = day_timing(tournament, numbered)
+        if timing is None or not matches:
+            return {}
+        return expected_starts(matches, timing, tournament_time(tournament, scoring.now()))
 
     @cached_property
     def teams(self) -> dict[int, Team]:
@@ -143,6 +160,8 @@ class Lookup:
             "round": match.round_label,
             "court": match.court,
             "scheduled_at": iso(match.scheduled_at),
+            # set when the game is running late: when it can now be expected to start
+            "expected_at": iso(running_late(match, self.expected.get(match.id))),
             "status": match.status,
             "team_a": team_brief(self.team_of(match.team_a_id)),
             "team_b": team_brief(self.team_of(match.team_b_id)),

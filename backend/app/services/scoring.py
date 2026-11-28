@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 
 from app.models import Match, ScoreAudit, StaffUser, Team
 from app.services.errors import Conflict, NotFound, ServiceError
-from app.services.schedule import save_match
-from app.services.standings import group_standings
+from app.services.schedule import day_timing, save_match
+from app.services.standings import group_standings, settled_groups
 from app.services.tournament import get_tournament, tournament_time
 from app.store import ConflictError, Store
 from app.tournament.ranking import CLOCK_CAP, check_game, resolve_clock_end
@@ -96,13 +96,30 @@ def start_blocker(store: Store, match: Match, matches: list[Match] | None = None
     return None
 
 
+def sabha_hold(store: Store, match: Match, at: datetime) -> str | None:
+    """Sabha comes first (owner, 2026-11-28): a game due before Sabha that can no longer
+    finish before it starts is played after Sabha. An admin can still start it anyway."""
+    numbered = sum(t.team_number is not None for t in store.all(Team))
+    timing = day_timing(get_tournament(store), numbered)
+    if timing is None or match.scheduled_at >= timing.sabha_end - EARLY_GRACE:
+        return None
+    if timing.sabha_start - timing.game <= at < timing.sabha_end - EARLY_GRACE:
+        return (
+            f"Sabha starts at {venue_time(store, timing.sabha_start)}: play this game after "
+            f"Sabha, from {venue_time(store, timing.sabha_end)}"
+        )
+    return None
+
+
 def venue_time(store: Store, when: datetime) -> str:
     local = when.astimezone(ZoneInfo(get_tournament(store).timezone))
     return f"{local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
 
 
 def start_match(store: Store, match_id: int, user: StaffUser, early: bool = False) -> Match:
-    """Start a game at its time, once both teams are free. Only an admin can start one early."""
+    """Start a game at its time or any time after (a referee may start late when the teams
+    were not ready), once both teams are free, and not when it would run into Sabha. Only an
+    admin can start one early, or anyway."""
     match = get_match(store, match_id)
     check_court(user, match)
     if match.status == "in_progress":
@@ -113,8 +130,12 @@ def start_match(store: Store, match_id: int, user: StaffUser, early: bool = Fals
     if blocker:
         raise Conflict(blocker)
     at = clock(store)
-    if at < match.scheduled_at - EARLY_GRACE and not (early and user.role == "admin"):
+    anyway = early and user.role == "admin"
+    if at < match.scheduled_at - EARLY_GRACE and not anyway:
         raise Conflict(f"This game starts at {venue_time(store, match.scheduled_at)}")
+    hold = sabha_hold(store, match, at)
+    if hold and not anyway:
+        raise Conflict(hold)
     old = _snapshot(match)
     match.status, match.started_at = "in_progress", at
     match.score_a = match.score_b = 0
@@ -270,16 +291,14 @@ def reset_match(
 
 def _bracket_changes(store: Store) -> tuple[list[Match], list[str]]:
     matches = store.all(Match)
-    group_games = [m for m in matches if m.phase == "group"]
-    complete = {m.group for m in group_games} - {
-        m.group for m in group_games if m.status != "completed"
+    # a group's places fill once its top four can no longer change: all its games played, or
+    # only games left that cannot change it (standings.settled_groups)
+    tables = group_standings(store, matches=matches) if any(m.group for m in matches) else {}
+    places = {
+        f"{group}{row['rank']}": row["team_id"]
+        for group in settled_groups(matches, tables)
+        for row in tables[group]["rows"][:4]
     }
-    places = {}
-    if complete:  # standings matter here only once a whole group has finished
-        for group, table in group_standings(store, matches=matches).items():
-            if group in complete:
-                for row in table["rows"][:4]:
-                    places[f"{group}{row['rank']}"] = row["team_id"]
     knockout = [m for m in matches if m.phase == "knockout"]
     by_code = {m.code: m for m in knockout}
 

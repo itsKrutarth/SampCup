@@ -10,6 +10,8 @@ export type Match = {
   round: string
   court: number
   scheduled_at: string
+  /** Set when the game is running late: when it can now be expected to start. */
+  expected_at?: string | null
   status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
   team_a: TeamBrief | null
   team_b: TeamBrief | null

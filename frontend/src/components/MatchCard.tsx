@@ -1,4 +1,4 @@
-import { Check, Clock, MapPin } from 'lucide-react'
+import { Check, Clock, Hourglass, MapPin } from 'lucide-react'
 
 import { accent } from '../lib/brand'
 import { time } from '../lib/format'
@@ -42,6 +42,12 @@ export default function MatchCard({ match, highlight }: { match: Match; highligh
           Court {match.court}
         </span>
         <span className="pill group">{match.phase === 'group' ? `Group ${match.group}` : match.round}</span>
+        {match.expected_at && (
+          <span className="pill late" title="Games before it on this court or for its teams ran late">
+            <Hourglass size={13} />
+            Running late · about {time(match.expected_at)}
+          </span>
+        )}
         {status && (
           <span className={`tag ${match.status === 'in_progress' ? 'live' : match.status === 'completed' ? 'final' : ''}`}>
             {match.status === 'in_progress' && <span className="live-dot" />}

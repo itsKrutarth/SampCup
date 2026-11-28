@@ -130,6 +130,16 @@ describe('navigation', () => {
 })
 
 describe('schedule page', () => {
+  it('shows when a game running late can now be expected to start', async () => {
+    mockApi({
+      'GET /public/schedule': [match({ scheduled_at: '2026-12-12T15:17:00+00:00', expected_at: '2026-12-12T15:22:00+00:00' })],
+      'GET /public/teams': [],
+    })
+    renderAt('/schedule')
+    expect(await screen.findByText('Running late · about 10:22 AM')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '10:17 AM' })).toBeInTheDocument() // its slot stays
+  })
+
   it('filters by group, court and team, picking the team by name', async () => {
     const { calls } = mockApi({
       'GET /public/schedule': [match()],

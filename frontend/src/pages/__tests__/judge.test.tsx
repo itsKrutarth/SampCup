@@ -7,7 +7,7 @@ import { ADMIN, fail, JUDGE, mockApi, renderAt } from '../../test/utils'
 import { untilStart } from '../Judge'
 
 // the server's clock: by default well after the 10:00 AM (15:00 UTC) test game
-const board = (current = match(), extra = [match({ id: 2, code: 'G002' })], more: { now?: string; waiting?: string | null } = {}) => ({
+const board = (current = match(), extra = [match({ id: 2, code: 'G002' })], more: { now?: string; waiting?: string | null; sabha?: boolean } = {}) => ({
   court: 1,
   now: '2026-12-12T23:00:00Z',
   waiting: null,
@@ -151,6 +151,26 @@ describe('judge screen', () => {
     renderAt('/judge', JUDGE)
     expect(await screen.findByRole('status')).toHaveTextContent('Dink Squad is still playing on court 4')
     expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
+  })
+
+  it('holds a game that would run into Sabha; an admin may start it anyway', async () => {
+    const held = 'Sabha starts at 3:30 PM: play this game after Sabha, from 4:30 PM'
+    const later = match({ id: 2, code: 'G002', scheduled_at: '2026-12-12T15:17:00+00:00', expected_at: '2026-12-12T21:30:00+00:00' })
+    mockApi({ 'GET /judge/matches?court=1': board(match(), [later], { waiting: held, sabha: true }) })
+    renderAt('/judge', JUDGE)
+    expect(await screen.findByRole('status')).toHaveTextContent(held)
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Start anyway (admin)' })).not.toBeInTheDocument()
+    // the later games on the court show when they can now be expected to start
+    expect(screen.getByRole('region', { name: 'Later on this court' })).toHaveTextContent('now about 4:30 PM')
+    const { sent } = mockApi({
+      'GET /judge/matches?court=1': board(match(), [], { waiting: held, sabha: true }),
+      'POST /judge/matches/1/start': match({ status: 'in_progress' }),
+    })
+    const user = userEvent.setup()
+    renderAt('/judge?court=1', ADMIN)
+    await user.click(await screen.findByRole('button', { name: 'Start anyway (admin)' }))
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/start')[0]?.body).toEqual({ early: true }))
   })
 
   it('puts the Start button back when the server refuses the start', async () => {

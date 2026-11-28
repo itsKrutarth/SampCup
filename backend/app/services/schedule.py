@@ -2,9 +2,10 @@
 
 import random
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from app.models import Delay, Match, ScoreAudit, Team
+from app.models import Delay, Match, ScoreAudit, Team, Tournament
 from app.services.errors import Conflict, NotFound, ServiceError
 from app.services.tournament import get_tournament, local_to_utc, schedule_exists
 from app.store import ConflictError, Store
@@ -121,6 +122,28 @@ def set_locked(store: Store, locked: bool) -> None:
         raise Conflict("Games have started; the schedule stays locked")
     tournament.schedule_locked = locked
     store.save(tournament)
+
+
+@dataclass(frozen=True)
+class DayTiming:
+    """How long a game runs and when Sabha is (UTC), from the day's schedule template."""
+
+    game: timedelta
+    sabha_start: datetime
+    sabha_end: datetime
+
+
+def day_timing(tournament: Tournament, numbered: int) -> DayTiming | None:
+    """The timing for `numbered` drawn teams; None before a draw or without a date."""
+    if tournament.event_date is None or not MIN_TEAMS <= numbered <= MAX_TEAMS:
+        return None
+    template = load_template(numbered)
+    day = tournament.event_date
+    return DayTiming(
+        game=timedelta(minutes=template["game_minutes"]),
+        sabha_start=local_to_utc(tournament, day, template["sabha"][0]),
+        sabha_end=local_to_utc(tournament, day, template["sabha"][1]),
+    )
 
 
 def save_match(store: Store, match: Match) -> None:

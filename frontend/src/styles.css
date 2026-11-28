@@ -851,6 +851,12 @@ a {
   font-weight: 600;
 }
 
+/* a game running late: when it can now be expected to start */
+.pill.late {
+  color: var(--gold);
+  background: var(--warning-soft);
+}
+
 .pill.group {
   color: #fff;
   background: var(--accent, var(--muted));

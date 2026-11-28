@@ -44,8 +44,9 @@ def court_games(matches: list[Match]) -> dict[int, Match]:
 @router.get("/overview")
 def overview(store: Db) -> dict[str, Any]:
     tournament = get_tournament(store)
-    look = Lookup(store)
-    matches = ordered(store.all(Match))
+    every = store.all(Match)
+    look = Lookup(store, every)
+    matches = ordered(every)
     champion = champion_id(store, matches)
     statuses = [t.status for t in look.teams.values()]
     banners = [a for a in store.all(Announcement) if a.active]
@@ -87,8 +88,9 @@ def overview(store: Db) -> dict[str, Any]:
 def schedule(
     store: Db, group: str | None = None, court: int | None = None, team: int | None = None
 ) -> list[dict[str, Any]]:
-    look = Lookup(store)
-    matches = ordered(store.all(Match))
+    every = store.all(Match)
+    look = Lookup(store, every)
+    matches = ordered(every)
     if group:
         matches = [m for m in matches if m.group == group.upper()]
     if court:
@@ -106,8 +108,9 @@ def standings(store: Db) -> dict[str, Any]:
 
 @router.get("/bracket")
 def bracket(store: Db) -> dict[str, Any]:
-    look = Lookup(store)
-    matches = ordered(store.all(Match))
+    every = store.all(Match)
+    look = Lookup(store, every)
+    matches = ordered(every)
     return {
         "matches": [look.match(m) for m in matches if m.phase == "knockout"],
         "champion": team_brief(look.team_of(champion_id(store, matches))),
@@ -133,8 +136,8 @@ def teams(store: Db) -> list[dict[str, Any]]:
 
 
 def team_page(store: Store, team: Team) -> dict[str, Any]:
-    look = Lookup(store)
     all_matches = store.all(Match)
+    look = Lookup(store, all_matches)
     matches = ordered([m for m in all_matches if team.id in (m.team_a_id, m.team_b_id)])
     table = group_standings(store, list(look.teams.values()), all_matches).get(
         team.group or "", {"rows": []}

@@ -7,6 +7,36 @@ from app.store import Store
 from app.tournament.ranking import rank_teams
 
 
+def settled_groups(matches: list[Match], tables: dict[str, dict[str, Any]]) -> set[str]:
+    """Groups whose top four (who, and in what order) can no longer change: every game is
+    played, or the only games left are between teams that would still have fewer wins than the
+    fourth-placed team after winning all of them (owner, 2026-11-28: the bracket does not wait
+    for a game that cannot change it). Wins rank first and the top four's own results are
+    final, so neither who is in the top four nor their order can move."""
+    settled = set()
+    for group, table in tables.items():
+        left = [
+            m
+            for m in matches
+            if m.phase == "group" and m.group == group and m.status != "completed"
+        ]
+        if not left:
+            settled.add(group)
+            continue
+        rows = table["rows"]
+        if len(rows) <= 4:
+            continue
+        top = rows[:4]
+        to_play = Counter(t for m in left for t in (m.team_a_id, m.team_b_id) if t)
+        if any(row["team_id"] in to_play for row in top):
+            continue
+        wins = {row["team_id"]: row["wins"] for row in rows}
+        fourth = min(row["wins"] for row in top)
+        if all(wins.get(team, 0) + games < fourth for team, games in to_play.items()):
+            settled.add(group)
+    return settled
+
+
 def group_standings(
     store: Store, teams: list[Team] | None = None, matches: list[Match] | None = None
 ) -> dict[str, dict[str, Any]]:

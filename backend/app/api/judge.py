@@ -27,7 +27,7 @@ class Forfeit(BaseModel):
 
 
 class Start(BaseModel):
-    early: bool = False  # admins only: start before the game's time
+    early: bool = False  # admins only: start before the game's time, or anyway (Sabha)
 
 
 def _out(store: Db, match: Match, warnings: list[str] | None = None) -> dict[str, Any]:
@@ -44,17 +44,17 @@ def matches(user: Staff, store: Db, court: int | None = None) -> dict[str, Any]:
     current = next((m for m in rows if m.status == "in_progress"), None) or next(
         (m for m in rows if m.status == "scheduled" and m.team_a_id and m.team_b_id), None
     )
-    look = Lookup(store)
-    waiting = (
-        scoring.start_blocker(store, current, every)
-        if current and current.status == "scheduled"
-        else None
-    )
+    look = Lookup(store, every)
+    waiting = hold = None
+    if current and current.status == "scheduled":
+        waiting = scoring.start_blocker(store, current, every)
+        hold = None if waiting else scoring.sabha_hold(store, current, scoring.clock(store))
     return {
         "court": court,
         "now": scoring.now().isoformat(),  # so the judge's countdown follows the server clock
         "current": look.match(current) if current else None,
-        "waiting": waiting,
+        "waiting": waiting or hold,
+        "sabha": hold is not None,  # held for Sabha: an admin may start it anyway
         "matches": [look.match(m) for m in rows],
     }
 

@@ -13,7 +13,7 @@ import type { Match } from '../lib/types'
 
 const GAME_SECONDS = 12 * 60
 
-type Board = { court: number | null; now: string; current: Match | null; waiting: string | null; matches: Match[] }
+type Board = { court: number | null; now: string; current: Match | null; waiting: string | null; sabha?: boolean; matches: Match[] }
 
 /** "4:05" under an hour, else "2h 15m". */
 export function untilStart(seconds: number): string {
@@ -42,9 +42,11 @@ type CardProps = {
   offset?: number
   /** Admins may start a game before its time. */
   canStartEarly?: boolean
+  /** Held for Sabha: it is played after Sabha, unless an admin starts it anyway. */
+  sabha?: boolean
 }
 
-export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEarly = false }: CardProps) {
+export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEarly = false, sabha = false }: CardProps) {
   // the server's time; during a mock run, its fast clock (game times are stored on it too)
   const mock = useContext(MockClockContext)
   const now = venueNow(useNow() + offset, mock)
@@ -108,6 +110,11 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
         {canStartEarly && early && !waiting && (
           <button type="button" className="secondary" onClick={() => begin({ early: true })}>
             Start early (admin)
+          </button>
+        )}
+        {canStartEarly && sabha && (
+          <button type="button" className="secondary" onClick={() => begin({ early: true })}>
+            Start anyway (admin)
           </button>
         )}
         <ForfeitButtons names={names} send={send} onDone={() => setStep('sent')} />
@@ -260,6 +267,7 @@ export default function Judge() {
           key={`${data.current.id}-${refusedStarts}`}
           match={data.current}
           waiting={data.waiting}
+          sabha={data.sabha}
           offset={receivedAt ? Date.parse(data.now) - receivedAt : 0}
           canStartEarly={auth?.role === 'admin'}
           send={(action, body) => void judgeQueue.push({ matchId: data.current!.id, action, body })}
@@ -271,7 +279,9 @@ export default function Judge() {
           <ul className="plain">
             {upcoming.slice(0, 6).map((m) => (
               <li key={m.id}>
-                {time(m.scheduled_at)} · {teamLabel(m.team_a, m.source_a)} vs {teamLabel(m.team_b, m.source_b)}
+                {time(m.scheduled_at)}
+                {m.expected_at && <strong className="warning-text"> (now about {time(m.expected_at)})</strong>} ·{' '}
+                {teamLabel(m.team_a, m.source_a)} vs {teamLabel(m.team_b, m.source_b)}
               </li>
             ))}
           </ul>
