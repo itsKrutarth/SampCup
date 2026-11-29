@@ -6,6 +6,18 @@ const timeFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: TIME_ZONE,
 })
 
+const hhmmFormat = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: TIME_ZONE,
+})
+
+/** Venue time as "14:05", for a time input. */
+export function venueHHMM(iso: string | null | undefined): string {
+  return iso ? hhmmFormat.format(new Date(iso)) : ''
+}
+
 export function time(iso: string | null | undefined): string {
   return iso ? timeFormat.format(new Date(iso)) : ''
 }

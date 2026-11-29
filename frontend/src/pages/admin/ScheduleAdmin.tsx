@@ -2,13 +2,14 @@ import type { FormEvent } from 'react'
 
 import { teamLabel } from '../../components/MatchCard'
 import Status from '../../components/Status'
-import { time, venueTimeToIso } from '../../lib/format'
+import { time, venueHHMM, venueTimeToIso } from '../../lib/format'
 import { useApi } from '../../lib/live'
 import type { Match } from '../../lib/types'
 import { Message, useAction } from './common'
 import type { Summary } from './Overview'
 
 type DelayResult = { moved: number; warnings: string[] }
+type Moved = Match & { warnings: string[] }
 
 export default function ScheduleAdmin() {
   const { token, run, message } = useAction()
@@ -31,6 +32,14 @@ export default function ScheduleAdmin() {
     }
     await act('/admin/delays', 'POST', body, (r: DelayResult) =>
       `Moved ${r.moved} games.${r.warnings.length ? ` Check: ${r.warnings.join('; ')}` : ''}`,
+    )
+  }
+  // one game to a new time: the games after it on its court, and its teams' next games, follow
+  const moveTime = async (event: FormEvent<HTMLFormElement>, m: Match) => {
+    event.preventDefault()
+    const at = String(new FormData(event.currentTarget).get('time') ?? '')
+    await act(`/admin/matches/${m.id}`, 'PATCH', { scheduled_at: venueTimeToIso(t?.event_date ?? '', at) }, (r: Moved) =>
+      `${m.code} moved to ${time(r.scheduled_at)}.${r.warnings.length ? ` Check: ${r.warnings.join('; ')}` : ''}`,
     )
   }
   if (!t) return <Status loading={summary.loading} error={summary.error} />
@@ -62,7 +71,10 @@ export default function ScheduleAdmin() {
       </ol>
       <form onSubmit={delay} className="stack">
         <h2>Running behind</h2>
-        <p className="hint">Moves every game that has not started, from this time on.</p>
+        <p className="hint">
+          Moves every game that has not started, from this time on, on every court. To move one game, change its time in the
+          list below.
+        </p>
         <label>From (venue time)<input name="from" type="time" required /></label>
         <label>Minutes (negative to pull earlier)<input name="minutes" type="number" min={-60} max={120} required /></label>
         <button type="submit" disabled={!t.schedule_exists}>Shift games</button>
@@ -77,7 +89,16 @@ export default function ScheduleAdmin() {
         <tbody>
           {matches.data?.map((m) => (
             <tr key={m.id}>
-              <td>{time(m.scheduled_at)}</td>
+              <td>
+                {m.status === 'scheduled' ? (
+                  <form className="inline-form" onSubmit={(e) => void moveTime(e, m)} aria-label={`Time for ${m.code}`}>
+                    <input key={m.scheduled_at} name="time" type="time" required defaultValue={venueHHMM(m.scheduled_at)} aria-label={`New time for ${m.code}`} />
+                    <button type="submit" className="secondary">Move</button>
+                  </form>
+                ) : (
+                  time(m.scheduled_at)
+                )}
+              </td>
               <td>{m.code}</td>
               <td>{teamLabel(m.team_a, m.source_a)} vs {teamLabel(m.team_b, m.source_b)}</td>
               <td>

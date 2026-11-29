@@ -4,6 +4,7 @@ import random
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.models import Delay, Match, ScoreAudit, Team, Tournament
 from app.services.errors import Conflict, NotFound, ServiceError
@@ -167,6 +168,45 @@ def set_court(store: Store, match_id: int, court: int) -> Match:
     match.court = court
     save_match(store, match)
     return match
+
+
+def _venue(tournament: Tournament, when: datetime) -> str:
+    local = when.astimezone(ZoneInfo(tournament.timezone))
+    return f"{local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
+
+
+def set_time(store: Store, match_id: int, at: datetime) -> tuple[Match, list[str]]:
+    """An admin moves one game that has not started to a new time. The games after it on its
+    court and its teams' next games then show their new expected times (projection.py). The
+    warnings point out what the new time runs into: Sabha, a team's other game, the court's
+    other game."""
+    match = store.get(Match, match_id)
+    if match is None:
+        raise NotFound("Match not found")
+    if match.status != "scheduled":
+        raise Conflict("Only a game that has not started can move")
+    match.scheduled_at = at
+    save_match(store, match)
+    tournament = get_tournament(store)
+    teams = {t.id: t for t in store.all(Team)}
+    timing = day_timing(tournament, sum(t.team_number is not None for t in teams.values()))
+    game = timing.game if timing else timedelta(minutes=12)
+    warnings = []
+    if timing and at < timing.sabha_end and at + game > timing.sabha_start:
+        warnings.append(f"{match.code} now runs into Sabha: it will be held until Sabha ends")
+    mine = {match.team_a_id, match.team_b_id} - {None}
+    for other in sorted(store.all(Match), key=lambda m: m.scheduled_at):
+        if other.id == match.id or other.status in ("completed", "cancelled"):
+            continue
+        if abs(other.scheduled_at - at) >= game:
+            continue
+        when = _venue(tournament, other.scheduled_at)
+        for team_id in mine & {other.team_a_id, other.team_b_id}:
+            name = teams[team_id].name if team_id in teams else "A team"
+            warnings.append(f"{name} also plays {other.code} at {when} on court {other.court}")
+        if other.court == match.court:
+            warnings.append(f"Court {other.court} also has {other.code} at {when}")
+    return match, warnings
 
 
 def apply_delay(store: Store, minutes: int, from_time: datetime, by: str) -> dict[str, object]:

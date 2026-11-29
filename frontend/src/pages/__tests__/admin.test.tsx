@@ -267,7 +267,8 @@ describe('schedule tab', () => {
         return null
       },
       'POST /admin/delays': { moved: 12, warnings: ['G150 now overlaps Sabha'] },
-      'PATCH /admin/matches/1': match({ court: 5 }),
+      'PATCH /admin/matches/1': ({ body }: { body: { court?: number } }) =>
+        body.court ? { ...match({ court: 5 }), warnings: [] } : { ...match({ scheduled_at: '2026-12-12T15:13:00+00:00' }), warnings: ['Court 1 also has G002 at 10:17 AM'] },
     })
     const user = userEvent.setup()
     renderAt('/admin/schedule', ADMIN)
@@ -294,6 +295,15 @@ describe('schedule tab', () => {
     expect(screen.getByLabelText('Court for G002')).toBeDisabled()
     await user.selectOptions(screen.getByLabelText('Court for G001'), '5')
     expect(await screen.findByText('G001 moved to court 5')).toBeInTheDocument()
+    // one game to a new time (venue time); a game that has finished keeps its time
+    expect(screen.queryByLabelText('New time for G002')).not.toBeInTheDocument()
+    const box = screen.getByLabelText('New time for G001')
+    expect(box).toHaveValue('10:00')
+    await user.clear(box)
+    await user.type(box, '10:13')
+    await user.click(within(screen.getByRole('form', { name: 'Time for G001' })).getByRole('button', { name: 'Move' }))
+    expect(await screen.findByText('G001 moved to 10:13 AM. Check: Court 1 also has G002 at 10:17 AM')).toBeInTheDocument()
+    expect(sent('PATCH', '/admin/matches/1').at(-1)?.body).toEqual({ scheduled_at: '2026-12-12T15:13:00.000Z' })
   })
 
   it('shows a refused draw', async () => {

@@ -1,7 +1,7 @@
 import csv
 import io
 from collections import Counter
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi import APIRouter, UploadFile
@@ -92,8 +92,11 @@ class Lock(BaseModel):
     locked: bool
 
 
-class CourtPatch(BaseModel):
-    court: int
+class MatchPatch(BaseModel):
+    """Move one game: to another court, and/or to another time (that has not started)."""
+
+    court: int | None = None
+    scheduled_at: datetime | None = None
 
 
 class Correction(BaseModel):
@@ -302,8 +305,19 @@ def lock(body: Lock, _: Admin, store: Db) -> dict[str, bool]:
 
 
 @router.patch("/matches/{match_id}")
-def move_court(match_id: int, body: CourtPatch, _: Admin, store: Db) -> dict[str, Any]:
-    return Lookup(store).match(schedule.set_court(store, match_id, body.court))
+def move_match(match_id: int, body: MatchPatch, _: Admin, store: Db) -> dict[str, Any]:
+    warnings: list[str] = []
+    match = None
+    if body.court is not None:
+        match = schedule.set_court(store, match_id, body.court)
+    if body.scheduled_at is not None:
+        when = body.scheduled_at
+        if when.tzinfo is None:
+            raise ServiceError("Give the time with its time zone")
+        match, warnings = schedule.set_time(store, match_id, when.astimezone(UTC))
+    if match is None:
+        raise ServiceError("Give a court or a time")
+    return {**Lookup(store).match(match), "warnings": warnings}
 
 
 @router.post("/matches/{match_id}/correct")

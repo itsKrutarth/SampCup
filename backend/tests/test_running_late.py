@@ -235,3 +235,41 @@ def test_no_game_starts_into_sabha_unless_an_admin_says_so(
     assert store.get(Match, late["id"]).status == "in_progress"
     board = client.get("/api/judge/matches", headers=judge).json()
     assert board["sabha"] is False
+
+
+def test_an_admin_moves_one_game_and_the_games_after_it_follow(
+    client: TestClient, store: Store, admin: dict, monkeypatch
+) -> None:
+    seeded(store, 32)
+    matches = store.all(Match)
+    court4 = sorted((m for m in matches if m.court == 4), key=lambda m: m.scheduled_at)
+    first, second = court4[0], court4[1]
+    set_clock(monkeypatch, first.scheduled_at - 60 * MIN)  # the morning, before play starts
+    url = f"/api/admin/matches/{first.id}"
+    later = first.scheduled_at + 13 * MIN
+    moved = client.patch(url, headers=admin, json={"scheduled_at": later.isoformat()})
+    assert moved.status_code == 200, moved.text
+    assert dt.datetime.fromisoformat(moved.json()["scheduled_at"]) == later
+    assert f"Court 4 also has {second.code} at 10:17 AM" in moved.json()["warnings"]
+    court = client.get("/api/public/schedule?court=4").json()
+    after = next(m for m in court if m["id"] == second.id)
+    assert dt.datetime.fromisoformat(after["expected_at"]) == later + 12 * MIN + CHANGEOVER
+    # onto a team's other game, or into Sabha: the admin is told
+    team = first.team_a_id
+    other = min(
+        (m for m in matches if team in (m.team_a_id, m.team_b_id) and m.id != first.id),
+        key=lambda m: m.scheduled_at,
+    )
+    clash = client.patch(url, headers=admin, json={"scheduled_at": other.scheduled_at.isoformat()})
+    assert any(f"also plays {other.code}" in w for w in clash.json()["warnings"])
+    sabha = client.patch(url, headers=admin, json={"scheduled_at": TIMING.sabha_start.isoformat()})
+    assert any("runs into Sabha" in w for w in sabha.json()["warnings"])
+    naive = client.patch(url, headers=admin, json={"scheduled_at": "2026-12-06T11:00:00"})
+    assert naive.status_code == 400 and "time zone" in naive.json()["detail"]
+    assert client.patch(url, headers=admin, json={}).status_code == 400
+    # a game that has started stays where it is
+    client.patch(url, headers=admin, json={"scheduled_at": first.scheduled_at.isoformat()})
+    set_clock(monkeypatch, first.scheduled_at)
+    assert client.post(f"/api/judge/matches/{first.id}/start", headers=admin).status_code == 200
+    started = client.patch(url, headers=admin, json={"scheduled_at": later.isoformat()})
+    assert started.status_code == 409 and "has not started" in started.json()["detail"]
