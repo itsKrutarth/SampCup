@@ -3,9 +3,9 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models import Match, ScoreAudit, Team
+from app.models import Match, ScoreAudit, StaffUser, Team
 from app.services import scoring
-from app.services.auth import create_staff
+from app.services.auth import create_staff, update_staff
 from app.services.tournament import get_tournament
 from app.store import ConflictError, Store
 from tests.conftest import login, set_clock
@@ -101,8 +101,17 @@ def test_judges_stay_on_their_court(
     board = client.get("/api/judge/matches?court=2", headers=floater).json()
     assert board["court"] == 2 and board["current"]["id"] == elsewhere.id
     assert client.get("/api/judge/matches", headers=floater).json()["court"] is None
+    assert board["fixed"] is False  # a judge with no court picks one on the screen
     missing = client.post("/api/judge/matches/99999/start", headers=floater)
     assert missing.status_code == 404
+    # an admin moves a logged-in judge to court 2: their next refresh is court 2's
+    mine = client.get("/api/judge/matches?court=1", headers=judge).json()
+    assert (mine["court"], mine["fixed"]) == (1, True)
+    judge_user = next(u for u in store.all(StaffUser) if u.court == 1)
+    update_staff(store, judge_user.id, court=2)
+    moved = client.get("/api/judge/matches?court=1", headers=judge).json()  # old screen asks for 1
+    assert (moved["court"], moved["fixed"]) == (2, True)
+    assert all(m["court"] == 2 for m in moved["matches"])
 
 
 def test_games_start_at_their_time_and_only_admins_start_early(

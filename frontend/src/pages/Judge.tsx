@@ -14,7 +14,16 @@ import type { Match } from '../lib/types'
 const GAME_SECONDS = 12 * 60
 export const REFUSED_MESSAGE_MS = 8000
 
-type Board = { court: number | null; now: string; current: Match | null; waiting: string | null; sabha?: boolean; matches: Match[] }
+type Board = {
+  court: number | null
+  /** The judge's own court as an admin set it now (it may have changed since they logged in). */
+  fixed?: boolean
+  now: string
+  current: Match | null
+  waiting: string | null
+  sabha?: boolean
+  matches: Match[]
+}
 
 /** "4:05" under an hour, else "2h 15m". */
 export function untilStart(seconds: number): string {
@@ -222,7 +231,7 @@ function ForfeitButtons({ names, send, onDone }: { names: string[]; send: Send; 
 }
 
 export default function Judge() {
-  const { auth, signOut } = useAuth()
+  const { auth, signIn, signOut } = useAuth()
   const [params, setParams] = useSearchParams()
   const token = auth?.kind === 'staff' ? auth.token : null
   const fixedCourt = auth?.role === 'judge' ? auth.court : null
@@ -253,6 +262,13 @@ export default function Judge() {
       judgeQueue.onRefused = null
     }
   }, [token, reload])
+
+  // an admin moved this judge to another court (Admin > Staff): follow the server's court
+  useEffect(() => {
+    if (!data || auth?.kind !== 'staff' || auth.role !== 'judge') return
+    const assigned = data.fixed ? data.court : null
+    if (assigned !== (auth.court ?? null)) signIn({ ...auth, court: assigned })
+  }, [data, auth, signIn])
 
   // a refused action is about one game (say, one already finished on another screen): the
   // message names it and goes after a few seconds, so it never sits on the next game

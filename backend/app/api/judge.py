@@ -51,6 +51,9 @@ def matches(user: Staff, store: Db, court: int | None = None) -> dict[str, Any]:
         hold = None if waiting else scoring.sabha_hold(store, current, scoring.clock(store))
     return {
         "court": court,
+        # a judge with a court of their own: it is this one, as an admin set it (Admin > Staff),
+        # even if the judge logged in while it was another
+        "fixed": user.role == "judge" and user.court is not None,
         "now": scoring.now().isoformat(),  # so the judge's countdown follows the server clock
         "current": look.match(current) if current else None,
         "waiting": waiting or hold,

@@ -9,6 +9,7 @@ import { REFUSED_MESSAGE_MS, untilStart } from '../Judge'
 // the server's clock: by default well after the 10:00 AM (15:00 UTC) test game
 const board = (current = match(), extra = [match({ id: 2, code: 'G002' })], more: { now?: string; waiting?: string | null; sabha?: boolean } = {}) => ({
   court: 1,
+  fixed: true,
   now: '2026-12-12T23:00:00Z',
   waiting: null,
   current,
@@ -243,6 +244,15 @@ describe('judge screen', () => {
     // 12:00 - (3:00 played until the pause - 0:30 of an earlier pause) = 9:30, standing still
     expect(await screen.findByLabelText('Time left')).toHaveTextContent('9:30Paused')
     expect(screen.getByRole('button', { name: 'Resume timer' })).toBeInTheDocument()
+  })
+
+  it('follows the court an admin moved the judge to, without a new login', async () => {
+    const moved = { ...board(match({ court: 7 }), []), court: 7 }
+    const { calls } = mockApi({ 'GET /judge/matches?court=1': moved, 'GET /judge/matches?court=7': moved })
+    renderAt('/judge', JUDGE) // logged in when the judge had court 1
+    expect(await screen.findByRole('heading', { name: 'Court 7' })).toBeInTheDocument()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('sampcup-auth')!).court).toBe(7))
+    expect(calls.some((c) => c.path === '/judge/matches?court=7')).toBe(true)
   })
 
   it('formats the wait before a game', () => {
