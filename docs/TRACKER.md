@@ -284,6 +284,13 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   local stack (DynamoDB Local), secret scan.
 
 ## Session log
+- 2026-11-29: Mock in steps (`tools/mock_steps.py`): day set up at 9:00 AM with teams only;
+  the owner checked in all 37 teams, drew, generated and locked the schedule. **Issue found:**
+  a judge (temp_ref1) moved from court 7 to court 1 in Admin > Staff while logged in kept
+  "Court 7" on the judge screen (the court was the one saved in the browser at login; the
+  server already used court 1). Fixed on `feature/mock-steps` (f45d7a8: the board says
+  whether the court is the judge's own and the screen follows it); **not deployed yet**, the
+  owner chose to go on with the mock. Workaround until then: the judge logs out and in.
 - 2026-11-28 (late): Deployed the judge refusal-message fix myself at the owner's request
   (plan: Lambda + site bundle only); main fast-forwarded. Owner asked to release every login
   but admins: 4 player phone logins released, judge `imkp004` removed (snapshot in ~/dev
