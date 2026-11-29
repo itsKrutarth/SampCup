@@ -82,13 +82,15 @@ def add_dummy_players(table: str) -> int:
 
 
 def play_court(base: str, token: str, court: int, speed: float, day_start: dt.datetime,
-               wall_start: float, late: float = 0.0) -> int:
+               wall_start: float, late: float = 0.0, until: float | None = None) -> int:
+    """Play a court's games on the fast clock; with `until` (a real time), stop then, leaving a
+    game on court as it is (the next step goes on with it)."""
     rng = random.Random(court)  # noqa: S311
     held: dict[int, float] = {}  # game -> mock minutes its teams are late
     api = Api(base)
     api.token = token
     played = 0
-    while True:
+    while until is None or time.time() < until:
         _, board = api.call("GET", f"/judge/matches?court={court}")
         game = board["current"]
         if game is None or (game["prereqs"] and game["status"] == "scheduled" and not ready(board, game)):
@@ -144,26 +146,16 @@ def play_court(base: str, token: str, court: int, speed: float, day_start: dt.da
                     else {"score_a": loser_points, "score_b": 11}) | {"end_reason": "reached_11"}
         status, _ = api.call("POST", f"{url}/finish", body, ok=(200, 409))
         played += status == 200
+    return played
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("base")
-    parser.add_argument("--admin", default="mock-admin")
-    parser.add_argument("--table", default="sampcup-prod")
-    parser.add_argument("--speed", type=float, default=20, help="how much faster than real time")
-    parser.add_argument("--late", type=float, default=0.0, help="share of games whose teams are late")
-    args = parser.parse_args()
-    base = args.base
-    admin = Api(base)
-    _, login = admin.call("POST", "/auth/staff-login", {"username": args.admin,
-                                                        "password": os.environ["MOCK_ADMIN_PASSWORD"]})
-    admin.token = login["token"]
-
+def set_up(admin: Api, table: str) -> None:
+    """Banner, registration closed, dummy partners, mock teams by center, all checked in,
+    drawn, and the schedule generated and locked."""
     print("1. Mock banner, registration closed, dummy partners")
     admin.call("POST", "/admin/announcements", {"title": BANNER, "body": "The real draw happens on December 6."})
     admin.call("PATCH", "/admin/tournament", {"registration_open": False})
-    added = add_dummy_players(args.table)
+    added = add_dummy_players(table)
     print(f"  ok  added {added} dummy players (odd centers, and enough teams for a draw)")
 
     print("2. Teams by center")
@@ -193,6 +185,23 @@ def main() -> None:
     _, made = admin.call("POST", "/admin/schedule")
     admin.call("POST", "/admin/schedule/lock", {"locked": True})
     print(f"  ok  {made['matches']} games scheduled and locked")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("base")
+    parser.add_argument("--admin", default="mock-admin")
+    parser.add_argument("--table", default="sampcup-prod")
+    parser.add_argument("--speed", type=float, default=20, help="how much faster than real time")
+    parser.add_argument("--late", type=float, default=0.0, help="share of games whose teams are late")
+    args = parser.parse_args()
+    base = args.base
+    admin = Api(base)
+    _, login = admin.call("POST", "/auth/staff-login", {"username": args.admin,
+                                                        "password": os.environ["MOCK_ADMIN_PASSWORD"]})
+    admin.token = login["token"]
+
+    set_up(admin, args.table)
 
     _, games = Api(base).call("GET", "/public/schedule")
     day_start = min(dt.datetime.fromisoformat(m["scheduled_at"]) for m in games)
