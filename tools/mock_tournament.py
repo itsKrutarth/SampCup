@@ -14,7 +14,11 @@ with tools/mock_restore.py, which keeps what real people did meanwhile (account 
 judge PIN changes, logins).
 
     MOCK_ADMIN_PASSWORD=... python tools/mock_tournament.py https://sampcup.com \
-        --admin mock-admin [--speed 20]
+        --admin mock-admin [--speed 20] [--late 0.15]
+
+With --late, that share of games starts 3-12 minutes after its time (the teams are not ready),
+and court 4's game nearest 11:18 starts 10 minutes late, so the site shows games running late:
+the games after them on their court and their teams' next games show "Running late · about".
 """
 
 import argparse
@@ -31,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dummy_run import Api, check, ready  # noqa: E402
 
 BANNER = "Mock tournament: test data only"
+EASTERN = dt.timezone(dt.timedelta(hours=-5))  # the venue in December
 
 
 def backend_store(table: str):
@@ -77,8 +82,9 @@ def add_dummy_players(table: str) -> int:
 
 
 def play_court(base: str, token: str, court: int, speed: float, day_start: dt.datetime,
-               wall_start: float) -> int:
+               wall_start: float, late: float = 0.0) -> int:
     rng = random.Random(court)  # noqa: S311
+    held: dict[int, float] = {}  # game -> mock minutes its teams are late
     api = Api(base)
     api.token = token
     played = 0
@@ -94,7 +100,14 @@ def play_court(base: str, token: str, court: int, speed: float, day_start: dt.da
         if game["status"] == "scheduled":
             # the game's time on the fast clock; the real day is weeks away, so the admin
             # starts it "early", exactly when the fast clock reaches it
-            due = wall_start + (dt.datetime.fromisoformat(game["scheduled_at"]) - day_start).total_seconds() / speed
+            at = dt.datetime.fromisoformat(game["scheduled_at"])
+            due = wall_start + (at - day_start).total_seconds() / speed
+            if late and game["id"] not in held:  # are this game's teams ready on time?
+                demo = court == 4 and game["phase"] == "group" and abs(
+                    at.astimezone(EASTERN) - at.astimezone(EASTERN).replace(hour=11, minute=18)
+                ) < dt.timedelta(minutes=9)
+                held[game["id"]] = 10 if demo else rng.randint(3, 12) if rng.random() < late else 0
+            due += held.get(game["id"], 0) * 60 / speed
             if time.time() < due or board["waiting"]:
                 time.sleep(min(2.0, max(0.2, due - time.time())))
                 continue
@@ -139,6 +152,7 @@ def main() -> None:
     parser.add_argument("--admin", default="mock-admin")
     parser.add_argument("--table", default="sampcup-prod")
     parser.add_argument("--speed", type=float, default=20, help="how much faster than real time")
+    parser.add_argument("--late", type=float, default=0.0, help="share of games whose teams are late")
     args = parser.parse_args()
     base = args.base
     admin = Api(base)
@@ -187,8 +201,8 @@ def main() -> None:
     start_mock_clock(args.table, day_start, started, args.speed)
     print("  ok  the site's clock now shows the mock's time")
     with ThreadPoolExecutor(9) as pool:
-        played = list(pool.map(lambda c: play_court(base, admin.token, c, args.speed, day_start, started),
-                               range(1, 10)))
+        played = list(pool.map(lambda c: play_court(base, admin.token, c, args.speed, day_start, started,
+                                                    args.late), range(1, 10)))
     print(f"  ok  {sum(played)} games in {time.time() - started:.0f}s")
 
     print("5. Result")
