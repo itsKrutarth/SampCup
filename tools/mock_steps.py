@@ -28,9 +28,10 @@ from dummy_run import Api  # noqa: E402
 
 def venue(table: str, hhmm: str) -> dt.datetime:
     """A venue time on the tournament's date, in UTC."""
+    store = mock.backend_store(table)  # also puts the backend on the import path
     from app.services.tournament import get_tournament, local_to_utc
 
-    tournament = get_tournament(mock.backend_store(table))
+    tournament = get_tournament(store)
     if tournament.event_date is None:
         raise SystemExit("Set the tournament date first (Admin > Overview)")
     return local_to_utc(tournament, tournament.event_date, hhmm)
@@ -38,9 +39,10 @@ def venue(table: str, hhmm: str) -> dt.datetime:
 
 def site_now(table: str) -> dt.datetime:
     """The time the site shows now (the mock clock while one is set)."""
+    store = mock.backend_store(table)
     from app.services.tournament import get_tournament, tournament_time
 
-    return tournament_time(get_tournament(mock.backend_store(table)), dt.datetime.now(dt.UTC))
+    return tournament_time(get_tournament(store), dt.datetime.now(dt.UTC))
 
 
 def stand(table: str, at: dt.datetime) -> None:
