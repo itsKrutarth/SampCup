@@ -258,6 +258,9 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   the app: the timer is **12 minutes** (the documents said 10: changed to 12), **first to 11, no
   win by 2** (removed from both texts), and the judge timer got **Pause/Resume** for timeouts
   (paused time is kept on the server and left out of the game's time). Typo fixed in Rules 8.
+  2026-11-29: the one Pause button became **one 30-second timeout per team** ("Timeout: Team
+  A/B" buttons, each once a game; the timer runs again after 30 seconds or on "Resume now";
+  the server refuses a second one and counts 30 seconds at most).
 
 - **Bracket confirmation (owner, 2026-11-29):** the app still fills the Round of 16 from the
   standings, but a game's teams show (and it can start) only once an admin confirms it in

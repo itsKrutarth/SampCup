@@ -318,27 +318,33 @@ def test_bracket_refresh_gives_up_politely(store: Store, monkeypatch: pytest.Mon
     ]
 
 
-def test_the_referee_pauses_the_timer_for_a_timeout(
+def test_each_team_takes_one_30_second_timeout(
     client: TestClient, store: Store, judge: dict, game: Match, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Owner, 2026-11-28: each team's 30-second timeout stops the 12-minute timer; paused
+    """Owner, 2026-11-29: each team gets one 30-second timeout a game; the 12-minute timer
+    stops meanwhile, and runs again after 30 seconds or when the referee resumes. Timeout
     time is not game time (not on the timer, not in the tiebreak)."""
     start = game.scheduled_at
-    minute = dt.timedelta(minutes=1)
+    second = dt.timedelta(seconds=1)
     set_clock(monkeypatch, start)
-    assert act(client, judge, game, "pause").status_code == 409  # not started yet
+    assert act(client, judge, game, "timeout", team="a").status_code == 409  # not started yet
     act(client, judge, game, "start")
-    set_clock(monkeypatch, start + 5 * minute)
-    assert act(client, judge, game, "pause").json()["paused_at"] is not None
-    act(client, judge, game, "pause")  # sent twice (a retry): still paused from the first
-    set_clock(monkeypatch, start + 5.5 * minute)
-    resumed = act(client, judge, game, "resume").json()
-    assert resumed["paused_at"] is None and 29 <= resumed["paused_seconds"] <= 31
-    assert act(client, judge, game, "resume").json()["paused_seconds"] == resumed["paused_seconds"]
-    set_clock(monkeypatch, start + 8 * minute)
-    act(client, judge, game, "pause")  # the other team's timeout; the game ends meanwhile
-    set_clock(monkeypatch, start + 8.5 * minute)
+    set_clock(monkeypatch, start + 300 * second)
+    called = act(client, judge, game, "timeout", team="a").json()
+    assert called["timeout_by"] == "a" and called["timeouts"] == ["a"] and called["paused_at"]
+    assert act(client, judge, game, "timeout", team="a").status_code == 200  # a retry
+    other = act(client, judge, game, "timeout", team="b")
+    assert other.status_code == 409 and "still on" in other.json()["detail"]
+    set_clock(monkeypatch, start + 320 * second)
+    resumed = act(client, judge, game, "resume").json()  # team A was ready after 20 seconds
+    assert resumed["paused_at"] is None and 19 <= resumed["paused_seconds"] <= 21
+    again = act(client, judge, game, "timeout", team="a")
+    assert again.status_code == 409 and "has used its timeout" in again.json()["detail"]
+    set_clock(monkeypatch, start + 480 * second)
+    assert act(client, judge, game, "timeout", team="b").json()["timeouts"] == ["a", "b"]
+    set_clock(monkeypatch, start + 540 * second)  # nobody pressed resume: only 30 seconds count
+    assert act(client, judge, game, "timeout", team="b").status_code == 409
     final = act(client, judge, game, "finish", score_a=11, score_b=7, end_reason="reached_11")
-    # 8:30 on the clock, 1:00 of it paused: 7:30 of play
-    assert 448 <= final.json()["seconds"] <= 452 and final.json()["paused_at"] is None
-    assert act(client, judge, game, "pause").status_code == 409  # over
+    # 9:00 on the clock, 0:20 + 0:30 of it timeouts: 8:10 of play
+    assert 488 <= final.json()["seconds"] <= 492 and final.json()["paused_at"] is None
+    assert act(client, judge, game, "timeout", team="c").status_code == 400

@@ -156,27 +156,56 @@ def _in_play(store: Store, match_id: int, user: StaffUser) -> Match:
     return match
 
 
-def pause_match(store: Store, match_id: int, user: StaffUser) -> Match:
-    """Stop the game timer (a team's timeout). Sent twice, it stays paused from the first."""
+TIMEOUT = timedelta(seconds=30)  # each team's one timeout a game
+
+
+def timeout_match(store: Store, match_id: int, side: str, user: StaffUser) -> Match:
+    """Team `side` ("a" or "b") takes its one 30-second timeout: the game timer stops, and
+    runs again after 30 seconds or when the referee resumes. Sent twice (a retry), the
+    first stands."""
+    if side not in ("a", "b"):
+        raise ServiceError("Say which team takes the timeout")
     match = _in_play(store, match_id, user)
-    if match.paused_at is None:
-        match.paused_at = clock(store)
-        save_match(store, match)
+    now = clock(store)
+    _settle(match, now)
+    if match.paused_at is not None and match.timeout_by == side:
+        return match  # the same timeout, sent again
+    if side in match.timeouts:
+        team = store.get(Team, match.team_a_id if side == "a" else match.team_b_id)
+        raise Conflict(f"{team.name if team else 'This team'} has used its timeout")
+    if match.paused_at is not None:
+        raise Conflict("The other team's timeout is still on")
+    match.paused_at, match.timeout_by = now, side
+    match.timeouts = [*match.timeouts, side]
+    save_match(store, match)
     return match
 
 
 def resume_match(store: Store, match_id: int, user: StaffUser) -> Match:
-    """Run the game timer again; the paused time is left out of the game's time."""
+    """End the timeout early: the game timer runs again."""
     match = _in_play(store, match_id, user)
     if match.paused_at is not None:
-        match.paused_seconds += _paused_for(match, clock(store))
-        match.paused_at = None
+        _end_timeout(match, clock(store))
         save_match(store, match)
     return match
 
 
 def _paused_for(match: Match, until: datetime) -> int:
-    return max(0, int((until - match.paused_at).total_seconds())) if match.paused_at else 0
+    """Seconds of the timeout under way so far (30 at most)."""
+    if match.paused_at is None:
+        return 0
+    return int(max(timedelta(0), min(until - match.paused_at, TIMEOUT)).total_seconds())
+
+
+def _end_timeout(match: Match, at: datetime) -> None:
+    match.paused_seconds += _paused_for(match, at)
+    match.paused_at = match.timeout_by = None
+
+
+def _settle(match: Match, now: datetime) -> None:
+    """A timeout whose 30 seconds are over has ended, whether or not anyone pressed resume."""
+    if match.paused_at is not None and now - match.paused_at >= TIMEOUT:
+        _end_timeout(match, now)
 
 
 def live_score(store: Store, match_id: int, score_a: int, score_b: int, user: StaffUser) -> Match:
@@ -230,8 +259,7 @@ def finish_match(
     if match.started_at:  # never negative, even if a mock clock stopped during the game
         played = (ended - match.started_at).total_seconds()
         elapsed = max(0, int(played) - match.paused_seconds - _paused_for(match, ended))
-    match.paused_seconds += _paused_for(match, ended)
-    match.paused_at = None
+    _end_timeout(match, ended)
     match.ended_at = ended
     _set_result(match, score_a, score_b, end_reason, elapsed)
     save_match(store, match)
@@ -321,8 +349,9 @@ def reset_match(
     old = _snapshot(match)
     match.status = "scheduled"
     match.score_a = match.score_b = match.end_reason = match.seconds = match.winner_id = None
-    match.started_at = match.ended_at = match.paused_at = None
+    match.started_at = match.ended_at = match.paused_at = match.timeout_by = None
     match.paused_seconds = 0
+    match.timeouts = []
     save_match(store, match)
     _audit(store, match, "reset", old, user.username, reason.strip())
     return match, refresh_bracket(store)

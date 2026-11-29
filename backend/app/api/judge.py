@@ -68,9 +68,13 @@ def start(match_id: int, user: Staff, store: Db, body: Start | None = None) -> d
     return _out(store, scoring.start_match(store, match_id, user, early=early))
 
 
-@router.post("/matches/{match_id}/pause")
-def pause(match_id: int, user: Staff, store: Db) -> dict[str, Any]:
-    return _out(store, scoring.pause_match(store, match_id, user))
+class Timeout(BaseModel):
+    team: str  # "a" or "b"
+
+
+@router.post("/matches/{match_id}/timeout")
+def timeout(match_id: int, body: Timeout, user: Staff, store: Db) -> dict[str, Any]:
+    return _out(store, scoring.timeout_match(store, match_id, body.team, user))
 
 
 @router.post("/matches/{match_id}/resume")

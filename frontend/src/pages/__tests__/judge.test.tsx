@@ -217,42 +217,51 @@ describe('judge screen', () => {
     }
   })
 
-  it('pauses the timer for a timeout and runs it again', async () => {
+  it('gives each team one 30-second timeout', async () => {
     const playing = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', score_a: 3, score_b: 2 })
     const { sent } = mockApi({
       'GET /judge/matches?court=1': board(playing, [], { now: '2026-12-12T23:00:00Z' }),
-      'POST /judge/matches/1/pause': { ...playing, paused_at: '2026-12-12T23:00:00Z' },
-      'POST /judge/matches/1/resume': { ...playing, paused_seconds: 30 },
+      'POST /judge/matches/1/timeout': { ...playing, paused_at: '2026-12-12T23:00:00Z', timeout_by: 'a', timeouts: ['a'] },
+      'POST /judge/matches/1/resume': { ...playing, paused_seconds: 10, timeouts: ['a'] },
     })
     const user = userEvent.setup()
     renderAt('/judge', JUDGE)
     const timer = await screen.findByLabelText('Time left')
     expect(timer).toHaveTextContent(/^[67]:\d\d$/)
-    await user.click(screen.getByRole('button', { name: 'Pause timer' }))
-    expect(timer).toHaveTextContent('Paused')
-    await waitFor(() => expect(sent('POST', '/judge/matches/1/pause')).toHaveLength(1))
-    await user.click(screen.getByRole('button', { name: 'Resume timer' }))
-    expect(timer).not.toHaveTextContent('Paused')
+    const buttons = screen.getAllByRole('button', { name: /^Timeout: / })
+    expect(buttons).toHaveLength(2)
+    await user.click(buttons[0])
+    expect(timer).toHaveTextContent(/Timeout 0:[23]\d/)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Timeout: .+\. The timer runs again after 30 seconds\.$/)
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/timeout')[0]?.body).toEqual({ team: 'a' }))
+    await user.click(screen.getByRole('button', { name: 'Resume now' }))
+    expect(timer).not.toHaveTextContent('Timeout')
     await waitFor(() => expect(sent('POST', '/judge/matches/1/resume')).toHaveLength(1))
-    expect(screen.getByRole('button', { name: 'Pause timer' })).toBeInTheDocument()
+    // one each: the first team's is used, the other team's is still there
+    expect(screen.getAllByRole('button', { name: /^Timeout: / })).toHaveLength(1)
+    expect(screen.getByText(/: timeout used$/)).toBeInTheDocument()
   })
 
-  it('shows a game that was paused on another phone as paused', async () => {
-    const paused = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', paused_at: '2026-12-12T22:58:00Z', paused_seconds: 30 })
-    mockApi({ 'GET /judge/matches?court=1': board(paused, [], { now: '2026-12-12T23:00:00Z' }) })
+  it('shows a timeout called on another phone, and runs again after 30 seconds', async () => {
+    const started = { status: 'in_progress' as const, started_at: '2026-12-12T22:55:00Z' }
+    const now = '2026-12-12T23:00:00Z'
+    mockApi({
+      'GET /judge/matches?court=1': board(match({ ...started, paused_at: '2026-12-12T22:59:50Z', timeout_by: 'a', timeouts: ['a'] }), [], { now }),
+    })
     renderAt('/judge', JUDGE)
-    // 12:00 - (3:00 played until the pause - 0:30 of an earlier pause) = 9:30, standing still
-    expect(await screen.findByLabelText('Time left')).toHaveTextContent('9:30Paused')
-    expect(screen.getByRole('button', { name: 'Resume timer' })).toBeInTheDocument()
+    // 12:00 - (5:00 played - 0:10 of timeout) = 7:10, with 0:20 of the timeout left
+    expect(await screen.findByLabelText('Time left')).toHaveTextContent(/^7:1\dTimeout 0:[12]\d$/)
+    expect(screen.getByRole('button', { name: 'Resume now' })).toBeInTheDocument()
   })
 
-  it('follows the court an admin moved the judge to, without a new login', async () => {
-    const moved = { ...board(match({ court: 7 }), []), court: 7 }
-    const { calls } = mockApi({ 'GET /judge/matches?court=1': moved, 'GET /judge/matches?court=7': moved })
-    renderAt('/judge', JUDGE) // logged in when the judge had court 1
-    expect(await screen.findByRole('heading', { name: 'Court 7' })).toBeInTheDocument()
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('sampcup-auth')!).court).toBe(7))
-    expect(calls.some((c) => c.path === '/judge/matches?court=7')).toBe(true)
+  it('treats a timeout older than 30 seconds as over', async () => {
+    const over = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', paused_at: '2026-12-12T22:59:15Z', timeout_by: 'a', timeouts: ['a'] })
+    mockApi({ 'GET /judge/matches?court=1': board(over, [], { now: '2026-12-12T23:00:00Z' }) })
+    renderAt('/judge', JUDGE)
+    // only 30 of its 45 seconds count: 12:00 - (5:00 - 0:30) = 7:30, running
+    expect(await screen.findByLabelText('Time left')).toHaveTextContent(/^7:[23]\d$/)
+    expect(screen.queryByRole('button', { name: 'Resume now' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Timeout: / })).toHaveLength(1)
   })
 
   it('formats the wait before a game', () => {

@@ -198,10 +198,14 @@ class Match(Record):
     winner_id: int | None = None
     started_at: dt.datetime | None = None
     ended_at: dt.datetime | None = None
-    # The referee paused the timer (a timeout, owner 2026-11-28): since when, and the seconds of
-    # earlier pauses. Paused time is not game time: not on the timer, not in the tiebreak.
+    # Timeouts (owner, 2026-11-29): each team ("a", "b") gets one 30-second timeout a game,
+    # and the game timer stops meanwhile. `paused_at` is the timeout under way (`timeout_by`
+    # called it), `paused_seconds` the timeout time already over, `timeouts` who has used
+    # theirs. Timeout time is not game time: not on the timer, not in the tiebreak.
     paused_at: dt.datetime | None = None
     paused_seconds: int = 0
+    timeout_by: str | None = None
+    timeouts: list[str] = dataclasses.field(default_factory=list)
     version: int = 1
 
 

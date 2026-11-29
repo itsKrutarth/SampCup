@@ -50,8 +50,8 @@ def expected_starts(matches: list[Match], timing: DayTiming, now: datetime) -> d
             continue
         if match.status == "in_progress":  # paused time (a timeout) adds to its end
             paused = timedelta(seconds=match.paused_seconds)
-            if match.paused_at:
-                paused += now - match.paused_at
+            if match.paused_at:  # a timeout lasts 30 seconds at most
+                paused += min(now - match.paused_at, timedelta(seconds=30))
             taken(match, max((match.started_at or now) + paused + game, now))
             continue
         waits = [court_free.get(match.court)]

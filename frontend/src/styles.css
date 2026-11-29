@@ -1761,6 +1761,17 @@ button.big {
   margin: -0.5rem auto 1rem;
 }
 
+/* each team's one timeout a game */
+.timeouts {
+  justify-content: center;
+  margin: -0.5rem 0 1rem;
+  text-align: center;
+}
+
+.timeouts .timer-button {
+  margin: 0.5rem auto 0;
+}
+
 .scores {
   display: grid;
   grid-template-columns: 1fr 1fr;
