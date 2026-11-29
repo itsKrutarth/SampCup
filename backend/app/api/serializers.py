@@ -198,6 +198,7 @@ class Lookup:
             "timeout_by": match.timeout_by,
             "paused_seconds": match.paused_seconds,
             "timeouts": match.timeouts,
+            "stopped_at": iso(match.stopped_at),  # the referee stopped the clock (an injury)
             "prereqs": match.prereqs,
             "version": match.version,
         }

@@ -1,4 +1,4 @@
-import { Clock3, Flag, Hand, Hourglass, LogOut, Minus, Play, Plus, Timer as TimerIcon, Wifi, WifiOff } from 'lucide-react'
+import { Clock3, Flag, Hand, Hourglass, LogOut, Minus, OctagonPause, Play, Plus, Timer as TimerIcon, Wifi, WifiOff } from 'lucide-react'
 import { useContext, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
@@ -36,17 +36,24 @@ type Send = (action: Action, body?: Record<string, unknown>) => void
 // each team's one timeout a game: the game timer stops for 30 seconds at most (owner, 2026-11-29)
 export const TIMEOUT_MS = 30_000
 
-/** The 12-minute game timer; it stands still during a timeout, and runs again after 30 seconds. */
-function Timer({ startedAt, now, pausedAt, pausedMs }: { startedAt: number; now: number; pausedAt: number | null; pausedMs: number }) {
+type TimerProps = { startedAt: number; now: number; pausedAt: number | null; pausedMs: number; stoppedAt: number | null }
+
+/**
+ * The 12-minute game timer. It stands still during a team's timeout (and runs again after 30
+ * seconds) and while the referee has stopped the clock (an injury, for as long as it takes).
+ */
+function Timer({ startedAt, now, pausedAt, pausedMs, stoppedAt }: TimerProps) {
   const out = pausedAt === null ? 0 : Math.min(TIMEOUT_MS, Math.max(0, now - pausedAt))
-  const left = GAME_SECONDS - (now - startedAt - pausedMs - out) / 1000
+  const stopped = stoppedAt === null ? 0 : Math.max(0, now - stoppedAt)
+  const left = GAME_SECONDS - (now - startedAt - pausedMs - out - stopped) / 1000
   const share = Math.max(0, left / GAME_SECONDS)
   const timeout = pausedAt !== null && out < TIMEOUT_MS
-  const state = left <= 0 ? 'timer done' : timeout ? 'timer paused' : 'timer'
+  const state = left <= 0 ? 'timer done' : timeout || stoppedAt !== null ? 'timer paused' : 'timer'
   return (
     <p className={state} aria-label="Time left" style={{ '--left': share } as CSSProperties}>
       {left > 0 ? clock(left) : 'Time!'}
-      {timeout && left > 0 && <small>Timeout {clock((TIMEOUT_MS - out) / 1000)}</small>}
+      {stoppedAt !== null && left > 0 && <small>Stopped</small>}
+      {timeout && stoppedAt === null && left > 0 && <small>Timeout {clock((TIMEOUT_MS - out) / 1000)}</small>}
     </p>
   )
 }
@@ -78,6 +85,7 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
   const [pausedMs, setPausedMs] = useState((match.paused_seconds ?? 0) * 1000)
   const [used, setUsed] = useState<('a' | 'b')[]>(match.timeouts ?? [])
   const [timeoutBy, setTimeoutBy] = useState<'a' | 'b' | null>(match.timeout_by ?? null)
+  const [stoppedAt, setStoppedAt] = useState<number | null>(match.stopped_at ? Date.parse(match.stopped_at) : null)
   const inTimeout = pausedAt !== null && now - pausedAt < TIMEOUT_MS
   const endTimeout = () => {
     if (pausedAt !== null) setPausedMs((ms) => ms + Math.min(TIMEOUT_MS, Math.max(0, now - pausedAt)))
@@ -91,7 +99,15 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
     setUsed((sides) => [...sides, side])
     send('timeout', { team: side })
   }
+  // an injury: the referee stops the clock for as long as it takes (not a team's timeout)
+  const stop = () => {
+    endTimeout()
+    setStoppedAt(now)
+    send('stop')
+  }
   const resume = () => {
+    if (stoppedAt !== null) setPausedMs((ms) => ms + Math.max(0, now - stoppedAt))
+    setStoppedAt(null)
     endTimeout()
     send('resume')
   }
@@ -164,8 +180,16 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
   return (
     <section className="scorecard" aria-label="Current game">
       <h2>{match.round}</h2>
-      <Timer startedAt={startedAt} now={now} pausedAt={pausedAt} pausedMs={pausedMs} />
-      {inTimeout ? (
+      <Timer startedAt={startedAt} now={now} pausedAt={pausedAt} pausedMs={pausedMs} stoppedAt={stoppedAt} />
+      {stoppedAt !== null ? (
+        <div className="timeouts">
+          <p role="status">The clock is stopped (not a team&apos;s timeout). Resume when play restarts.</p>
+          <button type="button" className="timer-button" onClick={resume}>
+            <Play size={18} />
+            Resume game
+          </button>
+        </div>
+      ) : inTimeout ? (
         <div className="timeouts">
           <p role="status">Timeout: {names[timeoutBy === 'b' ? 1 : 0]}. The timer runs again after 30 seconds.</p>
           <button type="button" className="timer-button" onClick={resume}>
@@ -188,6 +212,12 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
             ),
           )}
         </div>
+      )}
+      {stoppedAt === null && (
+        <button type="button" className="link danger stop-clock" onClick={stop}>
+          <OctagonPause size={16} />
+          Stop clock (injury)
+        </button>
       )}
       <div className="scores">
         {([0, 1] as const).map((side) => (

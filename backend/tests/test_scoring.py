@@ -348,3 +348,31 @@ def test_each_team_takes_one_30_second_timeout(
     # 9:00 on the clock, 0:20 + 0:30 of it timeouts: 8:10 of play
     assert 488 <= final.json()["seconds"] <= 492 and final.json()["paused_at"] is None
     assert act(client, judge, game, "timeout", team="c").status_code == 400
+
+
+def test_the_referee_stops_the_clock_for_an_injury(
+    client: TestClient, store: Store, judge: dict, game: Match, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner, 2026-11-29: an injury stops the game for as long as it takes. The referee stops
+    and resumes the clock; it is not a team's timeout and not game time."""
+    start = game.scheduled_at
+    second = dt.timedelta(seconds=1)
+    set_clock(monkeypatch, start)
+    assert act(client, judge, game, "stop").status_code == 409  # not started yet
+    act(client, judge, game, "start")
+    set_clock(monkeypatch, start + 180 * second)
+    act(client, judge, game, "timeout", team="a")
+    set_clock(monkeypatch, start + 190 * second)  # an injury during the timeout
+    stopped = act(client, judge, game, "stop").json()
+    assert stopped["stopped_at"] and stopped["paused_at"] is None  # the timeout ended: 10 s
+    assert act(client, judge, game, "stop").json()["stopped_at"] == stopped["stopped_at"]
+    busy = act(client, judge, game, "timeout", team="b")
+    assert busy.status_code == 409 and "stopped the clock" in busy.json()["detail"]
+    set_clock(monkeypatch, start + 490 * second)  # five minutes later, play resumes
+    resumed = act(client, judge, game, "resume").json()
+    assert resumed["stopped_at"] is None and 307 <= resumed["paused_seconds"] <= 311
+    assert resumed["timeouts"] == ["a"]  # the stop took nobody's timeout
+    set_clock(monkeypatch, start + 610 * second)
+    final = act(client, judge, game, "finish", score_a=11, score_b=4, end_reason="reached_11")
+    # 10:10 on the clock, 0:10 of timeout and 5:00 stopped: 5:00 of play
+    assert 298 <= final.json()["seconds"] <= 304 and final.json()["stopped_at"] is None

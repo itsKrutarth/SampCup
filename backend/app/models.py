@@ -206,6 +206,9 @@ class Match(Record):
     paused_seconds: int = 0
     timeout_by: str | None = None
     timeouts: list[str] = dataclasses.field(default_factory=list)
+    # The referee stopped the clock (an injury...): for as long as it takes, not a team's
+    # timeout; the stopped time goes into `paused_seconds` when play resumes.
+    stopped_at: dt.datetime | None = None
     version: int = 1
 
 

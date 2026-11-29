@@ -30,6 +30,8 @@ export type Match = {
   /** Seconds of timeouts already over, and the teams that have used theirs (one each). */
   paused_seconds?: number
   timeouts?: ('a' | 'b')[]
+  /** The referee stopped the clock (an injury): for any length, not a team's timeout. */
+  stopped_at?: string | null
   prereqs: string[]
   version: number
   warnings?: string[]

@@ -260,7 +260,9 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   (paused time is kept on the server and left out of the game's time). Typo fixed in Rules 8.
   2026-11-29: the one Pause button became **one 30-second timeout per team** ("Timeout: Team
   A/B" buttons, each once a game; the timer runs again after 30 seconds or on "Resume now";
-  the server refuses a second one and counts 30 seconds at most).
+  the server refuses a second one and counts 30 seconds at most). Plus the referee's own
+  **Stop clock (injury)**: any length, not a team's timeout, "Resume game" restarts it; the
+  stopped time is not game time; no team timeout while stopped.
 
 - **Bracket confirmation (owner, 2026-11-29):** the app still fills the Round of 16 from the
   standings, but a game's teams show (and it can start) only once an admin confirms it in
@@ -295,6 +297,11 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   local stack (DynamoDB Local), secret scan.
 
 ## Session log
+- 2026-11-29 (evening): Stepwise mock finished (owner corrected F-1 after the final: F-3
+  reopened and was played; champion changed to the F-3 winner, as designed). Restored; kept
+  the admins (imgp004, ravi_admin, jays_admin), removed judge temp_ref1, released Kirtan
+  Patel's player login. Built from the mock: judge screen follows court moves, bracket
+  confirmation, one 30-second timeout per team, the referee's injury stop.
 - 2026-11-29: Mock in steps (`tools/mock_steps.py`): day set up at 9:00 AM with teams only;
   the owner checked in all 37 teams, drew, generated and locked the schedule. **Issue found:**
   a judge (temp_ref1) moved from court 7 to court 1 in Admin > Staff while logged in kept

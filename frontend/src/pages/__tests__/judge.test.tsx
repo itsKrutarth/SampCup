@@ -264,6 +264,35 @@ describe('judge screen', () => {
     expect(screen.getAllByRole('button', { name: /^Timeout: / })).toHaveLength(1)
   })
 
+  it('stops the clock for an injury for as long as it takes', async () => {
+    const playing = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z' })
+    const { sent } = mockApi({
+      'GET /judge/matches?court=1': board(playing, [], { now: '2026-12-12T23:00:00Z' }),
+      'POST /judge/matches/1/stop': { ...playing, stopped_at: '2026-12-12T23:00:00Z' },
+      'POST /judge/matches/1/resume': { ...playing, paused_seconds: 60 },
+    })
+    const user = userEvent.setup()
+    renderAt('/judge', JUDGE)
+    await user.click(await screen.findByRole('button', { name: 'Stop clock (injury)' }))
+    expect(screen.getByLabelText('Time left')).toHaveTextContent('Stopped')
+    expect(screen.getByRole('status')).toHaveTextContent("The clock is stopped (not a team's timeout)")
+    expect(screen.queryByRole('button', { name: /^Timeout: / })).not.toBeInTheDocument()
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/stop')).toHaveLength(1))
+    await user.click(screen.getByRole('button', { name: 'Resume game' }))
+    expect(screen.getByLabelText('Time left')).not.toHaveTextContent('Stopped')
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/resume')).toHaveLength(1))
+    expect(screen.getAllByRole('button', { name: /^Timeout: / })).toHaveLength(2) // nobody's timeout used
+  })
+
+  it('shows a clock stopped on another phone, standing still', async () => {
+    const stopped = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', stopped_at: '2026-12-12T22:58:00Z' })
+    mockApi({ 'GET /judge/matches?court=1': board(stopped, [], { now: '2026-12-12T23:00:00Z' }) })
+    renderAt('/judge', JUDGE)
+    // 3:00 played before the stop: 9:00 left, standing still
+    expect(await screen.findByLabelText('Time left')).toHaveTextContent(/^9:0\dStopped$/)
+    expect(screen.getByRole('button', { name: 'Resume game' })).toBeInTheDocument()
+  })
+
   it('formats the wait before a game', () => {
     expect(untilStart(65)).toBe('1:05')
     expect(untilStart(3 * 3600 + 120)).toBe('3h 2m')

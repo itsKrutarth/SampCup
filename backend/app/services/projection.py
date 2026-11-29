@@ -52,6 +52,8 @@ def expected_starts(matches: list[Match], timing: DayTiming, now: datetime) -> d
             paused = timedelta(seconds=match.paused_seconds)
             if match.paused_at:  # a timeout lasts 30 seconds at most
                 paused += min(now - match.paused_at, timedelta(seconds=30))
+            if match.stopped_at:  # the referee stopped the clock: as long as it has been
+                paused += now - match.stopped_at
             taken(match, max((match.started_at or now) + paused + game, now))
             continue
         waits = [court_free.get(match.court)]

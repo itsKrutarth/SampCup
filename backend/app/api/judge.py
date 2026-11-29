@@ -77,6 +77,12 @@ def timeout(match_id: int, body: Timeout, user: Staff, store: Db) -> dict[str, A
     return _out(store, scoring.timeout_match(store, match_id, body.team, user))
 
 
+@router.post("/matches/{match_id}/stop")
+def stop(match_id: int, user: Staff, store: Db) -> dict[str, Any]:
+    """The referee stops the clock (an injury): not a team's timeout, for any length."""
+    return _out(store, scoring.stop_match(store, match_id, user))
+
+
 @router.post("/matches/{match_id}/resume")
 def resume(match_id: int, user: Staff, store: Db) -> dict[str, Any]:
     return _out(store, scoring.resume_match(store, match_id, user))

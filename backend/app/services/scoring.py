@@ -168,6 +168,8 @@ def timeout_match(store: Store, match_id: int, side: str, user: StaffUser) -> Ma
     match = _in_play(store, match_id, user)
     now = clock(store)
     _settle(match, now)
+    if match.stopped_at is not None:
+        raise Conflict("The referee stopped the clock: resume the game first")
     if match.paused_at is not None and match.timeout_by == side:
         return match  # the same timeout, sent again
     if side in match.timeouts:
@@ -181,13 +183,38 @@ def timeout_match(store: Store, match_id: int, side: str, user: StaffUser) -> Ma
     return match
 
 
-def resume_match(store: Store, match_id: int, user: StaffUser) -> Match:
-    """End the timeout early: the game timer runs again."""
+def stop_match(store: Store, match_id: int, user: StaffUser) -> Match:
+    """The referee stops the clock (an injury, say) for as long as it takes. Not a team's
+    timeout; a timeout under way ends here. Sent twice, the first stands."""
     match = _in_play(store, match_id, user)
-    if match.paused_at is not None:
-        _end_timeout(match, clock(store))
+    if match.stopped_at is None:
+        now = clock(store)
+        _end_timeout(match, now)
+        match.stopped_at = now
         save_match(store, match)
     return match
+
+
+def resume_match(store: Store, match_id: int, user: StaffUser) -> Match:
+    """Play goes on: the referee's stop, or a timeout ended early. The game timer runs again."""
+    match = _in_play(store, match_id, user)
+    if match.stopped_at is not None or match.paused_at is not None:
+        now = clock(store)
+        _end_stop(match, now)
+        _end_timeout(match, now)
+        save_match(store, match)
+    return match
+
+
+def _stopped_for(match: Match, until: datetime) -> int:
+    if match.stopped_at is None:
+        return 0
+    return max(0, int((until - match.stopped_at).total_seconds()))
+
+
+def _end_stop(match: Match, at: datetime) -> None:
+    match.paused_seconds += _stopped_for(match, at)
+    match.stopped_at = None
 
 
 def _paused_for(match: Match, until: datetime) -> int:
@@ -258,8 +285,10 @@ def finish_match(
     elapsed = CLOCK_CAP
     if match.started_at:  # never negative, even if a mock clock stopped during the game
         played = (ended - match.started_at).total_seconds()
-        elapsed = max(0, int(played) - match.paused_seconds - _paused_for(match, ended))
+        out = match.paused_seconds + _paused_for(match, ended) + _stopped_for(match, ended)
+        elapsed = max(0, int(played) - out)
     _end_timeout(match, ended)
+    _end_stop(match, ended)
     match.ended_at = ended
     _set_result(match, score_a, score_b, end_reason, elapsed)
     save_match(store, match)
@@ -350,6 +379,7 @@ def reset_match(
     match.status = "scheduled"
     match.score_a = match.score_b = match.end_reason = match.seconds = match.winner_id = None
     match.started_at = match.ended_at = match.paused_at = match.timeout_by = None
+    match.stopped_at = None
     match.paused_seconds = 0
     match.timeouts = []
     save_match(store, match)

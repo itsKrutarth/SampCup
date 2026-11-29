@@ -1772,6 +1772,12 @@ button.big {
   margin: 0.5rem auto 0;
 }
 
+/* the referee's own stop (an injury): any length, not a team's timeout */
+.stop-clock {
+  display: flex;
+  margin: -0.5rem auto 1rem;
+}
+
 .scores {
   display: grid;
   grid-template-columns: 1fr 1fr;
