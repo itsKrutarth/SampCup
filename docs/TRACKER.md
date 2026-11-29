@@ -229,6 +229,17 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   (`standings.settled_groups`: the only games left are between teams that would still have
   fewer wins than the fourth team after winning them all); R16 games of other groups never
   waited. Slack before Sabha: ~58 min (32-33 teams), ~41 (34-36), ~24 (37-39), ~12 (40-42).
+- **Late-game simulations (2026-11-28, `tools/late_day_sim.py`, offline):** 627 whole days,
+  32-42 teams, on time / 1 game in 10 late 2-8 min / 1 in 4 late 5-15 / 2 in 5 late 5-20 /
+  one court 10 or 30 min late at 11:18. No errors, no stuck days, nothing started into Sabha.
+  Normal lateness is absorbed (group play ends by 3:25, day by 6:41). With 37-42 teams and
+  1 in 4 games late, ~1.4 group games a day wait until 4:30 and R16 can start up to 40 min
+  late (day ends by 6:53). Owner chose, of the fixes: expected times from the day's median
+  game length (halved games starting earlier than shown), admins move one game's time,
+  judge countdown kept while a team is busy. Left for the owner: free courts taking over a
+  late court's game (halved games pushed past Sabha in the simulation), a minimum break
+  between a team's games, protecting lunch. Owner: Sabha never moves; games may run until
+  3:30; the referee decides late starts; the whole-schedule shift stays.
 
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
