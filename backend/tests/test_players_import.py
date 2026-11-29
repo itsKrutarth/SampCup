@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models import Player, Volunteer
+from app.models import PartnerRequest, Player, Volunteer
 from app.services.errors import ServiceError
 from app.services.players import email_key, import_players, parse_players
 from app.store import Store
@@ -38,24 +38,51 @@ def test_import_adds_players_from_the_registration_export(client: TestClient, ad
     assert players[0]["tshirt_size"] == "Large"
 
 
-def test_reimport_matches_players_and_deactivates_missing_ones(store: Store) -> None:
-    import_players(store, xlsx([row(1, "Aarav"), row(2, "Dev"), row(3, "Jay")]))
+def test_reimport_matches_players_and_removes_missing_ones(store: Store) -> None:
+    """Owner, 2026-11-29: a player no longer in the file is removed from the app (with their
+    login and invitations); one an admin switched off by hand stays."""
+    import_players(store, xlsx([row(1, "Aarav"), row(2, "Dev"), row(3, "Jay"), row(4, "Ved")]))
     team = make_team(store)
-    report = import_players(store, xlsx([row(1, "Aarav"), row(2, "Devan"), row(5, "Om")]))
-    assert {k: report[k] for k in ("added", "updated", "unchanged", "deactivated")} == {
+    jay = find(store, Player, mis_id="3")
+    jay.username = "5085550003"
+    store.transact(
+        [store.tx_put(jay), store.tx_lock("PLAYERNAME", jay.username, f"player:{jay.id}")]
+    )
+    aarav = find(store, Player, mis_id="1")
+    invite = PartnerRequest(
+        id=store.next_id(PartnerRequest),
+        from_player_id=jay.id,
+        to_player_id=aarav.id,
+        team_name="Gone Soon",
+        name_key="gone soon",
+    )
+    store.transact(
+        [store.tx_put(invite), store.tx_lock("TEAMNAME", "gone soon", f"request:{invite.id}")]
+    )
+    ved = find(store, Player, mis_id="4")
+    ved.active = False  # switched off by hand
+    store.save(ved)
+    file = xlsx([row(1, "Aarav"), row(2, "Devan"), row(5, "Om")])
+    preview = import_players(store, file, preview=True)
+    assert preview["removed"] == 3 and find(store, Player, mis_id="3")  # a preview removes nobody
+    report = import_players(store, file)
+    assert {k: report[k] for k in ("added", "updated", "unchanged", "removed")} == {
         "added": 1,  # Om
         "updated": 1,  # Dev -> Devan: the same MISID, a corrected name
         "unchanged": 1,  # Aarav
-        "deactivated": 3,  # Jay, and the two players of the test team
+        "removed": 3,  # Jay, and the two players of the test team
     }
+    assert not [p for p in store.all(Player) if p.mis_id == "3"]  # gone, not switched off
+    assert store.lock_owner("PLAYERNAME", "5085550003") is None  # the username is free again
+    assert store.all(PartnerRequest) == [] and store.lock_owner("TEAMNAME", "gone soon") is None
+    assert find(store, Player, mis_id="4").active is False  # switched off by hand: stays
     assert report["added_names"] == ["Om Tester (North)"]
     # the old export has no emails: these players can't create their own accounts
     assert report["no_email"] == ["Aarav Tester", "Devan Tester", "Om Tester"]
     assert report["teams_with_removed_players"] == [team.name] and report["skipped"] == []
     assert find(store, Player, mis_id="2").first_name == "Devan"
     report = import_players(store, xlsx([row(1, "Aarav"), row(2, "Devan"), row(3, "Jay")]))
-    assert report["updated"] == 1  # Jay came back
-    assert find(store, Player, mis_id="3").active
+    assert report["added"] == 1 and find(store, Player, mis_id="3").active  # Jay is back, anew
 
 
 def test_rows_with_problems_are_skipped_and_reported() -> None:
@@ -97,7 +124,7 @@ def test_the_newer_export_without_misids(store: Store) -> None:
     assert preview["preview"] and preview["added"] == 5 and preview["updated"] == 2
     assert store.all(Player).__len__() == 2  # a preview saves nothing
     report = import_players(store, xlsx(rows, NEW_HEADER))
-    assert (report["added"], report["updated"], report["deactivated"]) == (5, 2, 0)
+    assert (report["added"], report["updated"], report["removed"]) == (5, 2, 0)
     assert report["skipped"] == [{"row": 9, "reason": "same person as row 7"}]
     assert report["center_changes"] == ["Neel Chauhan: Toronto -> Boston"]
     assert report["no_center"] == ["Kush Patel"] and report["no_email"] == []
@@ -148,7 +175,7 @@ def test_every_column_is_kept_and_name_plus_email_is_the_key(store: Store) -> No
         ),
     ]
     report = import_players(store, xlsx(later, NEW_HEADER))
-    assert (report["added"], report["updated"], report["deactivated"]) == (0, 2, 0)
+    assert (report["added"], report["updated"], report["removed"]) == (0, 2, 0)
     assert sorted(report["center_changes"]) == [
         "Chintan Patel: no center -> New Haven",
         "Prem Patel: Westborough -> Boston",
@@ -156,7 +183,7 @@ def test_every_column_is_kept_and_name_plus_email_is_the_key(store: Store) -> No
     # the same name with a new email is someone else: added, and the old record is switched off
     other = [*later[:2], new_row("Chintan", "Patel", "New Haven", email="new@example.com")]
     report = import_players(store, xlsx(other, NEW_HEADER), preview=True)
-    assert (report["added"], report["deactivated"]) == (1, 1)
+    assert (report["added"], report["removed"]) == (1, 1)
 
 
 def test_rows_marked_volunteer_go_to_the_volunteers_list(
@@ -200,7 +227,7 @@ def test_rows_marked_volunteer_go_to_the_volunteers_list(
     assert len(store.all(Volunteer)) == 2  # a preview saves nothing
     report = import_players(store, xlsx(later, header))
     assert report == check | {"preview": False}
-    assert report["deactivated_names"] == ["Dev Shah (Boston)"]
+    assert report["removed_names"] == ["Dev Shah (Boston)"]
     assert (report["volunteers_added"], report["volunteers_removed"]) == (
         ["Dev Shah"],
         ["Jay Joshi"],
@@ -215,7 +242,7 @@ def test_rows_marked_volunteer_go_to_the_volunteers_list(
 def test_an_import_that_would_switch_off_most_players_is_refused(store: Store) -> None:
     import_players(store, xlsx([row(i, f"Player{i}") for i in range(1, 9)]))
     wrong = xlsx([new_row("Someone", "Else", "Boston")], NEW_HEADER)
-    with pytest.raises(ServiceError, match="would switch off 8 of the 8 active players"):
+    with pytest.raises(ServiceError, match="would remove 8 of the 8 active players"):
         import_players(store, wrong)
     assert all(p.active for p in store.all(Player)) and len(store.all(Player)) == 8
     with pytest.raises(ServiceError, match="No usable rows"):
@@ -298,7 +325,7 @@ def test_namesakes_at_one_center_are_paired_only_when_nothing_can_be_mixed_up(
     )
     rows = [new_row("Jay", "Patel", "Boston", "JP1"), new_row("Jay", "Patel", "Boston", "JP2")]
     report = import_players(store, xlsx(rows, NEW_HEADER))
-    assert (report["added"], report["updated"], report["deactivated"]) == (0, 2, 0)
+    assert (report["added"], report["updated"], report["removed"]) == (0, 2, 0)
     assert sorted(p.baps_id for p in store.all(Player)) == ["JP1", "JP2"]
     # once one of them has a login, a file that cannot tell them apart changes neither
     for player in (both := store.all(Player)):
@@ -306,4 +333,4 @@ def test_namesakes_at_one_center_are_paired_only_when_nothing_can_be_mixed_up(
     both[0].username = "jay1"
     store.save_many(both)
     report = import_players(store, xlsx(rows, NEW_HEADER), preview=True)
-    assert report["added"] == 2 and report["deactivated"] == 2
+    assert report["added"] == 2 and report["removed"] == 2

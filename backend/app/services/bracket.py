@@ -22,8 +22,13 @@ def is_round_of_16(match: Match) -> bool:
 
 
 def hidden(match: Match, tournament: Tournament) -> bool:
-    """A Round of 16 game nobody but admins may see the teams of yet."""
-    return is_round_of_16(match) and match.code not in tournament.bracket_confirmed
+    """A Round of 16 game nobody but admins may see the teams of yet: not confirmed, and not
+    played either (results sent back from the backup sheet after an outage are public)."""
+    return (
+        is_round_of_16(match)
+        and match.status == "scheduled"
+        and match.code not in tournament.bracket_confirmed
+    )
 
 
 def state(store: Store) -> dict[str, Any]:

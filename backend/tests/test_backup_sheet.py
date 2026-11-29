@@ -227,7 +227,10 @@ def test_the_sheet_carries_on_where_the_app_stopped(
     check_against_app(client)  # standings part way through, no knockout teams yet
     for match in group[len(group) // 2 :]:
         play(client, admin, match, rng)
-    check_against_app(client)  # groups complete: the Round of 16 comes from the standings
+    # groups complete: the sheet works the Round of 16 out of the standings at once (it is
+    # the admins' sheet); the app shows it once the admins confirm it
+    assert client.post("/api/admin/bracket/confirm", headers=admin).status_code == 200
+    check_against_app(client)
 
     def bracket() -> dict[str, dict]:
         return {m["code"]: m for m in client.get("/api/public/bracket").json()["matches"]}

@@ -272,6 +272,12 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   Undo un-confirms games that have not started. QF onward fill from winners, no approval.
   `Tournament.bracket_confirmed` (codes), `app/services/bracket.py`, `/api/admin/bracket`.
 
+- **Import removes players (owner, 2026-11-29):** an active player no longer in the
+  registration file is removed from the app (with their login, sessions and invitations; a
+  team they were on keeps its other player and is reported), not switched off. A player an
+  admin switched off by hand would stay. Admin > Players counts active players only. The 5
+  old records (now volunteers) were erased (snapshot first).
+
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
 - [x] **M1 Data model + team import** (Stage 1)

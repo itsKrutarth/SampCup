@@ -84,9 +84,9 @@ describe('overview tab', () => {
 describe('players tab', () => {
   it('checks the export first, then imports what the check showed, and searches players', async () => {
     const report = {
-      added: 3, updated: 1, unchanged: 0, deactivated: 1,
+      added: 3, updated: 1, unchanged: 0, removed: 1,
       added_names: ['Om Tester (North)', 'Kush Patel (no center)', 'Ved Shah (Hartford)'], updated_names: ['Aarav Tester'],
-      center_changes: ['Aarav Tester: South -> North'], deactivated_names: ['Dev Tester (North)'], no_center: ['Kush Patel'], no_email: ['Om Tester'],
+      center_changes: ['Aarav Tester: South -> North'], removed_names: ['Dev Tester (North)'], no_center: ['Kush Patel'], no_email: ['Om Tester'],
       possible_duplicates: ['Aarav Tester (North)'], skipped: [{ row: 4, reason: 'same person as row 2' }], teams_with_removed_players: ['Net Ninjas'],
       volunteers: 2, volunteers_added: ['Hari Judge'], volunteers_removed: [],
     }
@@ -104,7 +104,7 @@ describe('players tab', () => {
     const user = userEvent.setup()
     renderAt('/admin/players', ADMIN)
     expect(await screen.findByText('Dev Tester (removed)')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Players: 1 active, 1 switched off' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Players (1)' })).toBeInTheDocument() // active players only
     expect(screen.getByText('aarav@example.com')).toBeInTheDocument()
     const helpers = await screen.findByRole('table', { name: 'Volunteers' })
     expect(within(helpers).getByText('Hari Judge')).toBeInTheDocument()
@@ -117,9 +117,9 @@ describe('players tab', () => {
     await user.click(screen.getByRole('button', { name: 'Check file' }))
     // the check changes nothing and shows what would change
     const check = await screen.findByRole('status', { name: 'Import preview' })
-    expect(within(check).getByText(/This file would add 3, update 1, leave 0 unchanged and switch off 1/)).toBeInTheDocument()
+    expect(within(check).getByText(/This file would add 3, update 1, leave 0 unchanged and remove 1/)).toBeInTheDocument()
     expect(within(check).getByText('Center changes (1)')).toBeInTheDocument()
-    expect(within(check).getByText('Would be switched off (not in the file) (1)')).toBeInTheDocument()
+    expect(within(check).getByText('Would be removed (not in the file) (1)')).toBeInTheDocument()
     expect(within(check).getByText(/No center: Kush Patel/)).toBeInTheDocument()
     expect(within(check).getByText(/No email on file .*: Om Tester/)).toBeInTheDocument()
     expect(within(check).getByText('Skipped rows: 4 (same person as row 2)')).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('players tab', () => {
     expect(sent('POST', '/admin/players/import')).toHaveLength(0)
     await user.click(within(check).getByRole('button', { name: 'Import these changes' }))
     const done = await screen.findByRole('status', { name: 'Import result' })
-    expect(within(done).getByText(/Added 3, updated 1, leave 0 unchanged and switched off 1/)).toBeInTheDocument()
+    expect(within(done).getByText(/Added 3, updated 1, leave 0 unchanged and removed 1/)).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Import preview' })).not.toBeInTheDocument()
     expect(sent('POST', '/admin/players/import')[0].body).toBeInstanceOf(FormData)
   })
@@ -140,7 +140,7 @@ describe('players tab', () => {
     const { sent } = mockApi({
       'GET /admin/players': [kush],
       'GET /admin/volunteers': [],
-      'POST /admin/players/import?preview=true': { added: 1, updated: 0, unchanged: 0, deactivated: 0, possible_duplicates: [], skipped: [], teams_with_removed_players: [], preview: true },
+      'POST /admin/players/import?preview=true': { added: 1, updated: 0, unchanged: 0, removed: 0, possible_duplicates: [], skipped: [], teams_with_removed_players: [], preview: true },
       'PATCH /admin/players/3': { ...kush, center: 'Boston' },
     })
     const user = userEvent.setup()

@@ -7,7 +7,9 @@ name that is unique. Empty cells never erase what the app has. A row without a c
 with a blank center: an admin sets it in the Players tab, and until then the player can't pick a
 partner. Rows whose Volunteer column says Yes are volunteers, not players: they go to a
 separate list that follows the latest file. A preview shows every change before anything is
-saved, and a file that would switch off most players is refused.
+saved, and a file that would remove most players is refused. A player no longer in the file is
+removed from the app (owner, 2026-11-29), with their login and invitations; a player an admin
+switched off by hand stays.
 """
 
 import csv
@@ -20,7 +22,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 
-from app.models import Player, Team, Volunteer
+from app.models import PartnerRequest, Player, Team, Volunteer
 from app.services.errors import NotFound, ServiceError
 from app.store import Record, Store
 
@@ -206,8 +208,9 @@ def _apply(player: Record, record: dict[str, str]) -> list[str]:
 
 
 def import_players(store: Store, content: bytes, preview: bool = False) -> dict[str, Any]:
-    """Add or update players from the export. Players missing from the file are deactivated,
-    never deleted, so teams and history stay intact. With `preview`, nothing is saved."""
+    """Add or update players from the export. Active players missing from the file are
+    removed (`remove_player`); their team keeps its other player and is reported. With
+    `preview`, nothing is saved."""
     records, skipped, volunteer_rows = parse_players(content)
     if not records:
         raise ServiceError(
@@ -221,7 +224,7 @@ def import_players(store: Store, content: bytes, preview: bool = False) -> dict[
     in_file.update((f, r[f]) for r in records for f in ("mis_id", "baps_id") if r.get(f))
     pool = list(players)
     report: dict[str, Any] = {"preview": preview, "added": 0, "updated": 0, "unchanged": 0}
-    report |= {"deactivated": 0, "added_names": [], "updated_names": [], "center_changes": []}
+    report |= {"removed": 0, "added_names": [], "updated_names": [], "center_changes": []}
     changed: list[Player] = []
     new: list[dict[str, str]] = []
     matched: set[int] = set()
@@ -247,7 +250,7 @@ def import_players(store: Store, content: bytes, preview: bool = False) -> dict[
     leaving = [p for p in players if p.id not in matched and p.active]
     if active_before >= 6 and len(leaving) > active_before / 2:
         raise ServiceError(
-            f"This file would switch off {len(leaving)} of the {active_before} active players: it "
+            f"This file would remove {len(leaving)} of the {active_before} active players: it "
             "may be the wrong file, or its name or center columns are empty. Nothing was changed."
         )
     next_id = store.next_id(Player, len(new)) if new and not preview else 0
@@ -260,16 +263,19 @@ def import_players(store: Store, content: bytes, preview: bool = False) -> dict[
         report["added"] += 1
         report["added_names"].append(f"{player.full_name} ({player.center or 'no center'})")
     teams_affected = set()
-    report["deactivated_names"] = []
+    report["removed_names"] = []
     for player in leaving:
-        player.active = False
-        changed.append(player)
-        report["deactivated"] += 1
-        report["deactivated_names"].append(f"{player.full_name} ({player.center or 'no center'})")
+        report["removed"] += 1
+        report["removed_names"].append(f"{player.full_name} ({player.center or 'no center'})")
         if player.team_id in teams:
             teams_affected.add(teams[player.team_id].name)
     if not preview:
         store.save_many(changed)
+        requests = store.all(PartnerRequest)
+        for player in leaving:
+            remove_player(store, player, requests)
+    gone = {p.id for p in leaving}
+    players = [p for p in players if p.id not in gone]
     report |= _volunteers(store, volunteer_rows, preview)
     names = Counter(
         (p.first_name.casefold(), p.last_name.casefold(), p.center) for p in players if p.active
@@ -320,6 +326,28 @@ def _volunteers(store: Store, rows: list[dict[str, str]] | None, preview: bool) 
         "volunteers_added": sorted(f"{r['first_name']} {r['last_name']}" for r in new),
         "volunteers_removed": sorted(v.full_name for v in current.values()),
     }
+
+
+def remove_player(store: Store, player: Player, requests: list[PartnerRequest]) -> None:
+    """Take a player who left the registrations out of the app: their login (and its
+    username), sessions and partner requests go too. A team they were on keeps its other
+    player (the import reports it)."""
+    from app.services.accounts import LOGIN
+    from app.services.auth import end_sessions
+    from app.services.teams import NAME
+
+    for request in requests:
+        if player.id not in (request.from_player_id, request.to_player_id):
+            continue
+        writes = [store.tx_delete(request)]
+        if request.status == "pending":  # it held its team name
+            writes.append(store.tx_unlock(NAME, request.name_key, f"request:{request.id}"))
+        store.transact(writes)
+    writes = [store.tx_delete(player)]
+    if player.username:
+        writes.append(store.tx_unlock(LOGIN, player.username, f"player:{player.id}"))
+    store.transact(writes)
+    end_sessions(store, player_id=player.id)
 
 
 def set_center(store: Store, player_id: int, center: str) -> Player:

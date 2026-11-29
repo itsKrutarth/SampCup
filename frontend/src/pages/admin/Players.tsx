@@ -45,11 +45,11 @@ type Report = {
   added: number
   updated: number
   unchanged: number
-  deactivated: number
+  removed: number
   added_names?: string[]
   updated_names?: string[]
   center_changes?: string[]
-  deactivated_names?: string[]
+  removed_names?: string[]
   no_center?: string[]
   no_email?: string[]
   possible_duplicates: string[]
@@ -79,12 +79,12 @@ function ImportReport({ report }: { report: Report }) {
     <>
       <p>
         {will ? 'This file would add' : 'Added'} {report.added}, {will ? 'update' : 'updated'} {report.updated}, leave {report.unchanged}{' '}
-        unchanged and {will ? 'switch off' : 'switched off'} {report.deactivated}.
+        unchanged and {will ? 'remove' : 'removed'} {report.removed}.
       </p>
       <Names title="New players" names={report.added_names} />
       <Names title="Updated players" names={report.updated_names} />
       <Names title="Center changes" names={report.center_changes} />
-      <Names title={will ? 'Would be switched off (not in the file)' : 'Switched off (not in the file)'} names={report.deactivated_names} />
+      <Names title={will ? 'Would be removed (not in the file)' : 'Removed (not in the file)'} names={report.removed_names} />
       {(report.no_center?.length ?? 0) > 0 && (
         <p>
           {NO_CENTER}: {report.no_center!.join(', ')}. Set their center below, or team them up in Teams.
@@ -225,8 +225,8 @@ export default function Players() {
       .toLowerCase()
       .includes(filter.toLowerCase())
   const shown = (data ?? []).filter(matches)
+  // only active players count; a player an admin switched off by hand stays listed, greyed
   const active = (data ?? []).filter((p) => p.active).length
-  const removed = (data?.length ?? 0) - active
   const helpers = (volunteers.data ?? []).filter(matches)
   return (
     <>
@@ -235,7 +235,7 @@ export default function Players() {
         <p className="hint">
           Upload the registration export (.xlsx or .csv); every column is kept. Players are recognised by first name, last name and email,
           and create their account with them. Rows without an email are matched by name and center. You see every change before it is
-          saved, and no player is deleted. Rows with Volunteer = Yes are not players: they are listed under Volunteers, which always
+          saved; a player no longer in the file is removed. Rows with Volunteer = Yes are not players: they are listed under Volunteers, which always
           follows the latest file.
         </p>
         <input
@@ -271,15 +271,8 @@ export default function Players() {
         </div>
       )}
       <h2>
-        Players: {active} active
-        {removed > 0 && `, ${removed} switched off`}
+        Players ({active})
       </h2>
-      {removed > 0 && (
-        <p className="hint">
-          Switched off: not in the latest registration file, or now marked as a volunteer. They stay greyed out below, with their
-          history; Admin, Overview counts only active players.
-        </p>
-      )}
       <input placeholder="Search name, center, email or ID" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search players" />
       <Status loading={loading} error={error} />
       <div className="table-wrap">
