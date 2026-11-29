@@ -3,6 +3,7 @@ standing at a time; look around, then move the clock or play up to a time, one s
 
     export MOCK_ADMIN_PASSWORD=...
     python tools/mock_steps.py https://sampcup.com setup --at 09:00   # teams, draw, schedule
+    python tools/mock_steps.py https://sampcup.com setup --at 09:00 --teams-only  # admin draws
     python tools/mock_steps.py https://sampcup.com clock --at 09:45   # move the standing clock
     python tools/mock_steps.py https://sampcup.com play --until 12:00 [--speed 30] [--late 0.15]
 
@@ -55,6 +56,9 @@ def main() -> None:
     parser.add_argument("--until", help="play: the venue time to play up to (HH:MM)")
     parser.add_argument("--speed", type=float, default=30, help="play: times real time")
     parser.add_argument("--late", type=float, default=0.0, help="play: share of games late")
+    parser.add_argument(
+        "--teams-only", action="store_true", help="setup: no check-in, draw or schedule"
+    )
     parser.add_argument("--admin", default="mock-admin")
     parser.add_argument("--table", default="sampcup-prod")
     args = parser.parse_args()
@@ -70,7 +74,7 @@ def main() -> None:
         if not args.at:
             raise SystemExit("Give --at HH:MM")
         if args.command == "setup":
-            mock.set_up(admin, args.table)
+            mock.set_up(admin, args.table, teams_only=args.teams_only)
         stand(args.table, venue(args.table, args.at))
         print(f"  ok  the clock stands at {args.at} (Mock); nothing is played until the next step")
         return

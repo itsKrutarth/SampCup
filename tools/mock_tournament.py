@@ -149,9 +149,10 @@ def play_court(base: str, token: str, court: int, speed: float, day_start: dt.da
     return played
 
 
-def set_up(admin: Api, table: str) -> None:
+def set_up(admin: Api, table: str, teams_only: bool = False) -> None:
     """Banner, registration closed, dummy partners, mock teams by center, all checked in,
-    drawn, and the schedule generated and locked."""
+    drawn, and the schedule generated and locked. `teams_only` stops once the teams are
+    formed: an admin checks them in, draws and makes the schedule (a mock in steps)."""
     print("1. Mock banner, registration closed, dummy partners")
     admin.call("POST", "/admin/announcements", {"title": BANNER, "body": "The real draw happens on December 6."})
     admin.call("PATCH", "/admin/tournament", {"registration_open": False})
@@ -176,6 +177,8 @@ def set_up(admin: Api, table: str) -> None:
     teams = [t for t in teams if t["name"].startswith("Mock Team ")]
     check(len(teams) == number, f"{number} mock teams formed, every pair from one center")
     check(not any(t["checked_in"] for t in real), f"{len(real)} real teams left out of the mock")
+    if teams_only:
+        return
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(lambda t: admin.call("PATCH", f"/admin/teams/{t['id']}", {"checked_in": True}), teams))
 
