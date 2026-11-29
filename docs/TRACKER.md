@@ -240,6 +240,13 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   late court's game (halved games pushed past Sabha in the simulation), a minimum break
   between a team's games, protecting lunch. Owner: Sabha never moves; games may run until
   3:30; the referee decides late starts; the whole-schedule shift stays.
+- 2026-11-28 (night): Deployed `feature/running-late`. Sixth mock (`--speed 30 --late 0.15`):
+  court 4's 11:25 game started 11:35 and its court's and teams' next games showed "about
+  11:47" at once; owner moved games with the new time box; 39 games started 3+ min late (most
+  16), group play ended 2:59, R16 4:30-4:40, day 6:19 PM; restored (no real changes). Owner
+  saw games end "by themselves" on court 3: the mock script plays every court (audit:
+  mock-admin); nothing in the app ends or forfeits a game. Found: a refused judge action's
+  message stayed on the next game; now it names its game and goes after 8 seconds.
 
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)

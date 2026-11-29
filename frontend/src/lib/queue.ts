@@ -4,7 +4,8 @@ import type { Match } from './types'
 
 export type Action = 'start' | 'score' | 'finish' | 'forfeit'
 export type Queued = { matchId: number; action: Action; body?: Record<string, unknown> }
-type State = { pending: number; error: string | null; offline: boolean }
+/** `refused`: the game whose action the server refused (its message is about that game). */
+type State = { pending: number; error: string | null; offline: boolean; refused: number | null }
 
 const KEY = 'sampcup-judge-queue'
 // Not the server's answer to the action itself: network down, timed out or too busy.
@@ -18,7 +19,7 @@ export class ActionQueue {
   private items: Queued[] = load<Queued[]>(KEY, [])
   private listeners = new Set<() => void>()
   private sending = false
-  private state: State = { pending: this.items.length, error: null, offline: false }
+  private state: State = { pending: this.items.length, error: null, offline: false, refused: null }
   token: string | null = null
   onSent: ((match: Match) => void) | null = null
   onRefused: ((item: Queued) => void) | null = null
@@ -61,21 +62,21 @@ export class ActionQueue {
             token: this.token,
           })
           this.items.shift()
-          this.update({ error: null, offline: false })
+          this.update({ error: null, offline: false, refused: null })
           this.onSent?.(match)
         } catch (e) {
           const error = e as ApiError
           if (error.status === 401) {
-            this.update({ offline: true, error: 'Log in again to send saved scores.' })
+            this.update({ offline: true, error: 'Log in again to send saved scores.', refused: null })
             return
           }
           if (RETRY.has(error.status) || error.status >= 500) {
             // no signal, or the server is busy: keep the action and try again shortly
-            this.update({ offline: true, error: 'No connection. Scores are saved and will send automatically.' })
+            this.update({ offline: true, error: 'No connection. Scores are saved and will send automatically.', refused: null })
             return
           }
           this.items.shift() // the server refused it; keeping it would block the queue
-          this.update({ error: error.message, offline: false })
+          this.update({ error: error.message, offline: false, refused: item.matchId })
           this.onRefused?.(item)
         }
       }
@@ -86,7 +87,12 @@ export class ActionQueue {
 
   clear() {
     this.items = []
-    this.update({ error: null, offline: false })
+    this.update({ error: null, offline: false, refused: null })
+  }
+
+  /** Let a refused action's message go (it is about one game; the screen moves on). */
+  dismiss() {
+    if (this.state.refused !== null) this.update({ error: null, refused: null })
   }
 }
 

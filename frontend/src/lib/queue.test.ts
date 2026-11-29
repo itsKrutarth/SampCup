@@ -18,7 +18,7 @@ describe('judge action queue', () => {
     await queue.push({ matchId: 1, action: 'score', body: { score_a: 2, score_b: 0 } })
     expect(calls.map((c) => c.path)).toEqual(['/judge/matches/1/start', '/judge/matches/1/score'])
     expect(sent).toHaveBeenCalledTimes(2)
-    expect(queue.getState()).toEqual({ pending: 0, error: null, offline: false })
+    expect(queue.getState()).toEqual({ pending: 0, error: null, offline: false, refused: null })
   })
 
   it('keeps actions while offline, keeps only the latest score, and resumes', async () => {
@@ -65,9 +65,13 @@ describe('judge action queue', () => {
     const queue = new ActionQueue()
     queue.token = 'tok'
     await queue.push({ matchId: 1, action: 'finish' })
-    expect(queue.getState()).toMatchObject({ pending: 0, error: 'This game is already final' })
+    expect(queue.getState()).toMatchObject({ pending: 0, error: 'This game is already final', refused: 1 })
+    queue.dismiss()
+    expect(queue.getState()).toMatchObject({ error: null, refused: null })
     await queue.push({ matchId: 2, action: 'start' })
     expect(queue.getState()).toMatchObject({ pending: 1, error: 'Log in again to send saved scores.' })
+    queue.dismiss() // not a refusal: the saved action still waits, and so does its message
+    expect(queue.getState().error).toBe('Log in again to send saved scores.')
     queue.clear()
     expect(queue.getState().pending).toBe(0)
   })

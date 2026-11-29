@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { match, overview } from '../../test/data'
 import { ADMIN, fail, JUDGE, mockApi, renderAt } from '../../test/utils'
-import { untilStart } from '../Judge'
+import { REFUSED_MESSAGE_MS, untilStart } from '../Judge'
 
 // the server's clock: by default well after the 10:00 AM (15:00 UTC) test game
 const board = (current = match(), extra = [match({ id: 2, code: 'G002' })], more: { now?: string; waiting?: string | null; sabha?: boolean } = {}) => ({
@@ -191,9 +191,29 @@ describe('judge screen', () => {
     const user = userEvent.setup()
     renderAt('/judge', JUDGE)
     await user.click(await screen.findByRole('button', { name: 'Start game' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Net Ninjas is still playing on court 4')
+    expect(await screen.findByRole('alert')).toHaveTextContent('G001: Net Ninjas is still playing on court 4')
     expect(await screen.findByRole('button', { name: 'Start game' })).toBeEnabled()
     expect(screen.queryByLabelText('Time left')).not.toBeInTheDocument()
+  })
+
+  it('lets a refused action\'s message go after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mockApi({
+        'GET /judge/matches?court=1': board(),
+        'POST /judge/matches/1/start': fail(409, 'This game is already final. Ask an admin to correct it.'),
+      })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderAt('/judge', JUDGE)
+      await user.click(await screen.findByRole('button', { name: 'Start game' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('G001: This game is already final')
+      act(() => {
+        vi.advanceTimersByTime(REFUSED_MESSAGE_MS + 100)
+      })
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('formats the wait before a game', () => {

@@ -12,6 +12,7 @@ import { judgeQueue, type Action } from '../lib/queue'
 import type { Match } from '../lib/types'
 
 const GAME_SECONDS = 12 * 60
+export const REFUSED_MESSAGE_MS = 8000
 
 type Board = { court: number | null; now: string; current: Match | null; waiting: string | null; sabha?: boolean; matches: Match[] }
 
@@ -227,8 +228,17 @@ export default function Judge() {
     }
   }, [token, reload])
 
+  // a refused action is about one game (say, one already finished on another screen): the
+  // message names it and goes after a few seconds, so it never sits on the next game
+  useEffect(() => {
+    if (queue.refused === null) return
+    const id = setTimeout(() => judgeQueue.dismiss(), REFUSED_MESSAGE_MS)
+    return () => clearTimeout(id)
+  }, [queue.refused, queue.error])
+
   if (!token) return <Navigate to="/staff" replace />
   if (auth?.mustChange) return <Navigate to="/staff/password" replace />
+  const refusedCode = queue.refused === null ? undefined : data?.matches.find((m) => m.id === queue.refused)?.code
   const upcoming = data?.matches.filter((m) => m.status === 'scheduled' && m.id !== data.current?.id) ?? []
   return (
     <>
@@ -259,7 +269,12 @@ export default function Judge() {
         </label>
       )}
       {queue.pending > 0 && <p role="status" className="warning">{queue.pending} update(s) waiting to send</p>}
-      {queue.error && <p role="alert" className="error">{queue.error}</p>}
+      {queue.error && (
+        <p role="alert" className="error">
+          {refusedCode ? `${refusedCode}: ` : ''}
+          {queue.error}
+        </p>
+      )}
       <Status loading={loading} error={error} />
       {data && !data.current && <p>No game is ready on this court right now.</p>}
       {data?.current && (
