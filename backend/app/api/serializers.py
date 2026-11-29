@@ -9,9 +9,11 @@ from app.models import (
     Player,
     StaffUser,
     Team,
+    Tournament,
     Volunteer,
 )
 from app.services import scoring
+from app.services.bracket import hidden as bracket_hidden
 from app.services.projection import expected_starts, running_late
 from app.services.schedule import day_timing
 from app.services.tournament import get_tournament, tournament_time
@@ -97,16 +99,32 @@ def announcement_out(item: Announcement) -> dict[str, Any]:
 class Lookup:
     """Per-request access to teams, players and games, loaded once, for building responses."""
 
-    def __init__(self, store: Store, matches: list[Match] | None = None) -> None:
+    def __init__(
+        self, store: Store, matches: list[Match] | None = None, admin: bool = False
+    ) -> None:
         self.store = store
         self._matches = matches
+        self.admin = admin  # admins see the Round of 16 before they confirm it
+
+    @cached_property
+    def tournament(self) -> Tournament:
+        return get_tournament(self.store)
+
+    def hidden(self, match: Match) -> bool:
+        """A Round of 16 game an admin has not confirmed yet: its teams stay hidden from
+        everyone but admins (app.services.bracket)."""
+        return not self.admin and bracket_hidden(match, self.tournament)
+
+    def shown_with(self, match: Match, team_id: int | None) -> bool:
+        """`team_id` plays this game, as far as the public knows yet."""
+        return not self.hidden(match) and team_id in (match.team_a_id, match.team_b_id)
 
     @cached_property
     def expected(self) -> dict[int, datetime]:
         """When each game that has not started can now be expected to start
         (app.services.projection), or nothing before there is a schedule."""
         matches = self.store.all(Match) if self._matches is None else self._matches
-        tournament = get_tournament(self.store)
+        tournament = self.tournament
         numbered = sum(t.team_number is not None for t in self.teams.values())
         timing = day_timing(tournament, numbered)
         if timing is None or not matches:
@@ -152,6 +170,7 @@ class Lookup:
         }
 
     def match(self, match: Match) -> dict[str, Any]:
+        hidden = self.hidden(match)
         return {
             "id": match.id,
             "code": match.code,
@@ -163,8 +182,8 @@ class Lookup:
             # set when the game is running late: when it can now be expected to start
             "expected_at": iso(running_late(match, self.expected.get(match.id))),
             "status": match.status,
-            "team_a": team_brief(self.team_of(match.team_a_id)),
-            "team_b": team_brief(self.team_of(match.team_b_id)),
+            "team_a": None if hidden else team_brief(self.team_of(match.team_a_id)),
+            "team_b": None if hidden else team_brief(self.team_of(match.team_b_id)),
             "source_a": describe(match.source_a),
             "source_b": describe(match.source_b),
             "score_a": match.score_a,

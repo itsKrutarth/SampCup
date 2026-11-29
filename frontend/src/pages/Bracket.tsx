@@ -24,13 +24,16 @@ function series(games: Match[]): string | null {
 }
 
 export default function Bracket() {
-  const { data, loading, error } = useApi<{ matches: Match[]; champion: TeamBrief | null }>('/public/bracket')
+  const { data, loading, error } = useApi<{ matches: Match[]; champion: TeamBrief | null; confirmed?: boolean }>('/public/bracket')
   return (
     <>
       <h1>Knockout bracket</h1>
       <Status loading={loading} error={error} />
       {data?.champion && <ChampionCard name={data.champion.name} />}
       {data && data.matches.length === 0 && <p className="info">The bracket fills in after group play.</p>}
+      {data && data.matches.length > 0 && data.confirmed === false && (
+        <p className="info">The Round of 16 teams appear here once the organizers confirm the bracket, after group play.</p>
+      )}
       {data && data.matches.length > 0 && (
         <div className="bracket">
           {ROUNDS.map(([prefix, title]) => {

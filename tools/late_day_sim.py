@@ -28,7 +28,7 @@ from app.api import judge as judge_api  # noqa: E402
 from app.api.serializers import Lookup  # noqa: E402
 from app.cli import seed_demo  # noqa: E402
 from app.models import Match, Team  # noqa: E402
-from app.services import scoring  # noqa: E402
+from app.services import bracket, scoring  # noqa: E402
 from app.services.auth import create_staff  # noqa: E402
 from app.services.schedule import day_timing  # noqa: E402
 from app.services.tournament import get_tournament  # noqa: E402
@@ -274,6 +274,9 @@ class Day:
                     self.plan.pop(gid, None)
                 continue
             due = dt.datetime.fromisoformat(game["scheduled_at"])
+            if board["waiting"] == "Waiting for an admin to confirm the bracket":
+                bracket.confirm(self.store, self.admin)  # as an admin would, once it is ready
+                continue
             if board["waiting"] and self.now >= due:
                 key = (
                     "Sabha"

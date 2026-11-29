@@ -20,7 +20,7 @@ from app.models import (
     StaffUser,
     Volunteer,
 )
-from app.services import accounts, auth, players, schedule, scoring, teams
+from app.services import accounts, auth, bracket, players, schedule, scoring, teams
 from app.services.errors import NotFound, ServiceError
 from app.services.sheet_import import import_games
 from app.services.tournament import get_tournament, schedule_exists
@@ -306,6 +306,33 @@ def lock(body: Lock, _: Admin, store: Db) -> dict[str, bool]:
     return {"locked": body.locked}
 
 
+@router.get("/bracket")
+def bracket_view(_: Admin, store: Db) -> dict[str, Any]:
+    """The Round of 16 as the standings fill it, for an admin to confirm (bracket.py)."""
+    found = bracket.state(store)
+    tournament = found["tournament"]
+    look = Lookup(store, admin=True)
+    return {
+        "confirmed": tournament.bracket_confirmed,
+        "confirmed_at": iso(tournament.bracket_confirmed_at),
+        "confirmed_by": tournament.bracket_confirmed_by,
+        "ready": [m.code for m in found["ready"]],
+        "games": [look.match(m) for m in found["games"]],
+    }
+
+
+@router.post("/bracket/confirm")
+def bracket_confirm(user: Admin, store: Db) -> dict[str, Any]:
+    bracket.confirm(store, user)
+    return bracket_view(user, store)
+
+
+@router.delete("/bracket/confirm")
+def bracket_withdraw(user: Admin, store: Db) -> dict[str, Any]:
+    bracket.withdraw(store)
+    return bracket_view(user, store)
+
+
 @router.patch("/matches/{match_id}")
 def move_match(match_id: int, body: MatchPatch, _: Admin, store: Db) -> dict[str, Any]:
     warnings: list[str] = []
@@ -319,7 +346,7 @@ def move_match(match_id: int, body: MatchPatch, _: Admin, store: Db) -> dict[str
         match, warnings = schedule.set_time(store, match_id, when.astimezone(UTC))
     if match is None:
         raise ServiceError("Give a court or a time")
-    return {**Lookup(store).match(match), "warnings": warnings}
+    return {**Lookup(store, admin=True).match(match), "warnings": warnings}
 
 
 @router.post("/matches/{match_id}/correct")
@@ -334,13 +361,13 @@ def correct(match_id: int, body: Correction, user: Admin, store: Db) -> dict[str
         body.reason,
         user,
     )
-    return {**Lookup(store).match(match), "warnings": warnings}
+    return {**Lookup(store, admin=True).match(match), "warnings": warnings}
 
 
 @router.post("/matches/{match_id}/reset")
 def reset(match_id: int, body: Reset, user: Admin, store: Db) -> dict[str, Any]:
     match, warnings = scoring.reset_match(store, match_id, body.reason, user)
-    return {**Lookup(store).match(match), "warnings": warnings}
+    return {**Lookup(store, admin=True).match(match), "warnings": warnings}
 
 
 @router.get("/delays")

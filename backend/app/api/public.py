@@ -97,7 +97,7 @@ def schedule(
         matches = [m for m in matches if m.court == court]
     if team:
         team_id = next((t.id for t in look.teams.values() if t.team_number == team), None)
-        matches = [m for m in matches if team_id in (m.team_a_id, m.team_b_id)]
+        matches = [m for m in matches if look.shown_with(m, team_id)]
     return [look.match(m) for m in matches]
 
 
@@ -114,6 +114,8 @@ def bracket(store: Db) -> dict[str, Any]:
     return {
         "matches": [look.match(m) for m in matches if m.phase == "knockout"],
         "champion": team_brief(look.team_of(champion_id(store, matches))),
+        # until an admin confirms them, Round of 16 games show only "Group A 1st"-style places
+        "confirmed": not any(look.hidden(m) for m in matches),
     }
 
 
@@ -138,7 +140,7 @@ def teams(store: Db) -> list[dict[str, Any]]:
 def team_page(store: Store, team: Team) -> dict[str, Any]:
     all_matches = store.all(Match)
     look = Lookup(store, all_matches)
-    matches = ordered([m for m in all_matches if team.id in (m.team_a_id, m.team_b_id)])
+    matches = ordered([m for m in all_matches if look.shown_with(m, team.id)])
     table = group_standings(store, list(look.teams.values()), all_matches).get(
         team.group or "", {"rows": []}
     )

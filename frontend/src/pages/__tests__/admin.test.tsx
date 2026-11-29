@@ -308,6 +308,53 @@ describe('schedule tab', () => {
     expect(sent('PATCH', '/admin/matches/1').at(-1)?.body).toEqual({ scheduled_at: '2026-12-12T15:13:00.000Z' })
   })
 
+  it('confirms the bracket after group play', async () => {
+    const r16 = (n: number, a: string | null, b: string | null) =>
+      match({
+        id: 100 + n,
+        code: `R16-${n}`,
+        phase: 'knockout',
+        round: 'Round of 16',
+        group: null,
+        scheduled_at: '2026-12-12T21:30:00+00:00',
+        court: n,
+        source_a: 'Group A 1st',
+        source_b: 'Group B 4th',
+        team_a: a ? { id: n, name: a, number: n, group: 'A' } : null,
+        team_b: b ? { id: 50 + n, name: b, number: 50 + n, group: 'B' } : null,
+      })
+    let confirmed: string[] = []
+    const view = () => ({
+      confirmed,
+      confirmed_at: confirmed.length ? '2026-12-12T21:00:00+00:00' : null,
+      confirmed_by: confirmed.length ? 'admin' : '',
+      ready: confirmed.length ? [] : ['R16-1'],
+      games: [r16(1, 'Net Ninjas', 'Dink Squad'), r16(2, null, null)],
+    })
+    const { sent } = mockApi({
+      'GET /admin/summary': summary({ schedule_exists: true, schedule_locked: true }),
+      'GET /public/schedule': [],
+      'GET /admin/bracket': () => view(),
+      'POST /admin/bracket/confirm': () => {
+        confirmed = ['R16-1']
+        return view()
+      },
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    renderAt('/admin/schedule', ADMIN)
+    const section = await screen.findByRole('region', { name: 'Bracket' })
+    expect(within(section).getByText('ready to confirm')).toBeInTheDocument()
+    expect(within(section).getByText('waiting for its groups')).toBeInTheDocument()
+    expect(within(section).getByText('Net Ninjas')).toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: 'Confirm bracket' }))
+    expect(await screen.findByText('Bracket confirmed: 1 of 8 Round of 16 games')).toBeInTheDocument()
+    expect(sent('POST', '/admin/bracket/confirm')).toHaveLength(1)
+    expect(await within(section).findByText('confirmed')).toBeInTheDocument()
+    expect(within(section).getByText(/Last confirmed by admin/)).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Confirm bracket' })).toBeDisabled()
+  })
+
   it('shows a refused draw', async () => {
     mockApi({ 'GET /admin/summary': summary(), 'GET /public/schedule': [], 'POST /admin/draw': fail(400, '20 active teams are checked in') })
     const user = userEvent.setup()

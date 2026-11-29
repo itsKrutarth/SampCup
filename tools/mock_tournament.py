@@ -82,9 +82,12 @@ def add_dummy_players(table: str) -> int:
 
 
 def play_court(base: str, token: str, court: int, speed: float, day_start: dt.datetime,
-               wall_start: float, late: float = 0.0, until: float | None = None) -> int:
+               wall_start: float, late: float = 0.0, until: float | None = None,
+               confirm_bracket: bool = True) -> int:
     """Play a court's games on the fast clock; with `until` (a real time), stop then, leaving a
-    game on court as it is (the next step goes on with it)."""
+    game on court as it is (the next step goes on with it). The bracket waits for an admin's
+    confirmation: `confirm_bracket` confirms it as soon as it is ready (a mock in steps leaves
+    that to the admin)."""
     rng = random.Random(court)  # noqa: S311
     held: dict[int, float] = {}  # game -> mock minutes its teams are late
     api = Api(base)
@@ -110,6 +113,8 @@ def play_court(base: str, token: str, court: int, speed: float, day_start: dt.da
                 ) < dt.timedelta(minutes=9)
                 held[game["id"]] = 10 if demo else rng.randint(3, 12) if rng.random() < late else 0
             due += held.get(game["id"], 0) * 60 / speed
+            if confirm_bracket and board["waiting"] == "Waiting for an admin to confirm the bracket":
+                api.call("POST", "/admin/bracket/confirm", ok=(200, 409))
             if time.time() < due or board["waiting"]:
                 time.sleep(min(2.0, max(0.2, due - time.time())))
                 continue

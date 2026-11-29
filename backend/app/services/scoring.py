@@ -86,6 +86,8 @@ def start_blocker(store: Store, match: Match, matches: list[Match] | None = None
         before = by_code.get(code)
         if before is not None and before.status not in ("completed", "cancelled"):
             return f"Finish {code} first"
+    if match.code.startswith("R16") and match.code not in get_tournament(store).bracket_confirmed:
+        return "Waiting for an admin to confirm the bracket"
     teams = {match.team_a_id, match.team_b_id}
     for other in matches:
         busy = teams & {other.team_a_id, other.team_b_id}
@@ -383,6 +385,18 @@ def refresh_bracket(store: Store, attempts: int = 3) -> list[str]:
                 store.save(match, version=old)
         except ConflictError:
             continue
+        # a confirmed Round of 16 game that changed (a corrected group result) needs a new look
+        tournament = get_tournament(store)
+        again = {m.code for m in changed} & set(tournament.bracket_confirmed)
+        if again:
+            tournament.bracket_confirmed = [
+                c for c in tournament.bracket_confirmed if c not in again
+            ]
+            store.save(tournament)
+            warnings.append(
+                f"{', '.join(sorted(again))} changed after it was confirmed: check it and confirm "
+                "again (Admin > Schedule)"
+            )
         return warnings
     return ["The bracket is busy; it updates with the next result"]
 

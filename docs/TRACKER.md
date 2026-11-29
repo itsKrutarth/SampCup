@@ -259,6 +259,14 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   win by 2** (removed from both texts), and the judge timer got **Pause/Resume** for timeouts
   (paused time is kept on the server and left out of the game's time). Typo fixed in Rules 8.
 
+- **Bracket confirmation (owner, 2026-11-29):** the app still fills the Round of 16 from the
+  standings, but a game's teams show (and it can start) only once an admin confirms it in
+  Admin > Schedule > Bracket, after group play (during Sabha). Confirm takes every game whose
+  teams are known; a game filled later (a late group) needs another press, so one late group
+  never holds up the rest. A correction that changes a confirmed game takes it back (warning).
+  Undo un-confirms games that have not started. QF onward fill from winners, no approval.
+  `Tournament.bracket_confirmed` (codes), `app/services/bracket.py`, `/api/admin/bracket`.
+
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
 - [x] **M1 Data model + team import** (Stage 1)

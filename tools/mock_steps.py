@@ -96,7 +96,15 @@ def main() -> None:
         played = sum(
             pool.map(
                 lambda court: mock.play_court(
-                    args.base, admin.token, court, args.speed, start, wall, args.late, deadline
+                    args.base,
+                    admin.token,
+                    court,
+                    args.speed,
+                    start,
+                    wall,
+                    args.late,
+                    deadline,
+                    confirm_bracket=False,  # the admins confirm it (Admin > Schedule)
                 ),
                 range(1, 10),
             )

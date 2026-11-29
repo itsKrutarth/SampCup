@@ -39,6 +39,12 @@ class Tournament(Record):
     mock_speed: float = 1.0
     # The backup Google Sheet (tools/backup-sheet), linked from Admin > Overview. Admins only.
     backup_sheet_url: str = ""
+    # The Round of 16 games an admin confirmed (owner, 2026-11-29), and the last confirmation:
+    # until a game is confirmed the public sees only "Group A 1st"-style places and it cannot
+    # start (app.services.bracket).
+    bracket_confirmed: list[str] = dataclasses.field(default_factory=list)
+    bracket_confirmed_at: dt.datetime | None = None
+    bracket_confirmed_by: str = ""
 
 
 @dataclasses.dataclass(kw_only=True)

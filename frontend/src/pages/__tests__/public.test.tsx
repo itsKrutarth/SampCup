@@ -197,6 +197,14 @@ describe('standings and bracket', () => {
     expect(await screen.findByText(/fills in after group play/)).toBeInTheDocument()
   })
 
+  it('says the Round of 16 shows once the organizers confirm it', async () => {
+    const waiting = match({ id: 1, code: 'R16-1', phase: 'knockout', round: 'Round of 16', team_a: null, team_b: null, source_a: 'Group A 1st', source_b: 'Group B 4th' })
+    mockApi({ 'GET /public/bracket': { matches: [waiting], champion: null, confirmed: false } })
+    renderAt('/bracket')
+    expect(await screen.findByText(/appear here once the organizers confirm the bracket/)).toBeInTheDocument()
+    expect(screen.getByText('Group A 1st')).toBeInTheDocument()
+  })
+
   it('lays the knockout out by round', async () => {
     mockApi({
       'GET /public/bracket': {

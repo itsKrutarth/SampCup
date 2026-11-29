@@ -65,6 +65,11 @@ def test_a_whole_tournament_day(client: TestClient, store: Store, admin: dict) -
         assert table["complete"] and table["played"] == table["total"] == 40
         assert [r["rank"] for r in table["rows"]] == list(range(1, 11))
         assert all(r["played"] == 8 for r in table["rows"])
+    # the Round of 16 is filled, but shown only once an admin confirms it
+    waiting = client.get("/api/public/bracket").json()
+    assert waiting["confirmed"] is False
+    assert all(m["team_a"] is None for m in waiting["matches"] if m["code"].startswith("R16"))
+    assert client.post("/api/admin/bracket/confirm", headers=admin).status_code == 200
     knockout = client.get("/api/public/bracket").json()["matches"]
     r16 = {m["code"]: m for m in knockout}
     assert r16["R16-1"]["team_a"]["id"] == standings["A"]["rows"][0]["team_id"]
