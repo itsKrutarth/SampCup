@@ -14,6 +14,7 @@ export type Summary = {
     venue_address: string
     age_group: string
     contacts: string
+    volunteer_guidelines?: string
     event_date: string | null
     registration_open: boolean
     team_cap: number
@@ -57,6 +58,7 @@ export default function Overview() {
       venue_address: form.get('venue_address'),
       age_group: form.get('age_group'),
       contacts: form.get('contacts'),
+      volunteer_guidelines: form.get('volunteer_guidelines'),
       registration_open: form.get('registration_open') === 'on',
       team_cap: Number(form.get('team_cap')),
       backup_sheet_url: String(form.get('backup_sheet_url') ?? '').trim(),
@@ -122,6 +124,11 @@ export default function Overview() {
         <label>
           Contacts on the home page
           <textarea name="contacts" defaultValue={t.contacts} maxLength={500} rows={3} placeholder="Name (phone)" />
+        </label>
+        <label>
+          Volunteer guidelines (only staff and volunteers see them)
+          <textarea name="volunteer_guidelines" defaultValue={t.volunteer_guidelines ?? ''} maxLength={10000} rows={10} />
+          <small className="hint">Write "# " for the title, "## " for a heading, "- " for a point and **bold**.</small>
         </label>
         <label>
           Event date

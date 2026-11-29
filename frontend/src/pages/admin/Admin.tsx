@@ -26,7 +26,7 @@ export default function Admin() {
   const { auth, signOut } = useAuth()
   if (auth?.kind !== 'staff') return <Navigate to="/staff" replace />
   if (auth.mustChange) return <Navigate to="/staff/password" replace />
-  if (auth.role !== 'admin') return <Navigate to="/judge" replace />
+  if (auth.role !== 'admin') return <Navigate to={auth.role === 'volunteer' ? '/guidelines' : '/judge'} replace />
   return (
     <div className="admin">
       <header className="judge-head">

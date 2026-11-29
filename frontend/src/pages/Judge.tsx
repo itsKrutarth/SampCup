@@ -238,6 +238,7 @@ export default function Judge() {
 
   if (!token) return <Navigate to="/staff" replace />
   if (auth?.mustChange) return <Navigate to="/staff/password" replace />
+  if (auth?.role === 'volunteer') return <Navigate to="/guidelines" replace />
   const refusedCode = queue.refused === null ? undefined : data?.matches.find((m) => m.id === queue.refused)?.code
   const upcoming = data?.matches.filter((m) => m.status === 'scheduled' && m.id !== data.current?.id) ?? []
   return (

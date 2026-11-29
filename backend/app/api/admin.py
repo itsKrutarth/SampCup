@@ -35,6 +35,7 @@ class TournamentPatch(BaseModel):
     venue_address: str | None = Field(default=None, max_length=160)
     age_group: str | None = Field(default=None, max_length=20)
     contacts: str | None = Field(default=None, max_length=500)
+    volunteer_guidelines: str | None = Field(default=None, max_length=10000)
     event_date: date | None = None
     registration_open: bool | None = None
     team_cap: int | None = Field(default=None, ge=32, le=42)
@@ -163,6 +164,7 @@ def summary(_: Admin, store: Db) -> dict[str, Any]:
             "venue_address": tournament.venue_address,
             "age_group": tournament.age_group,
             "contacts": tournament.contacts,
+            "volunteer_guidelines": tournament.volunteer_guidelines,
             "event_date": tournament.event_date.isoformat() if tournament.event_date else None,
             "timezone": tournament.timezone,
             "registration_open": tournament.registration_open,

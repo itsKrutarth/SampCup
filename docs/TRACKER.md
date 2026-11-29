@@ -248,6 +248,17 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   mock-admin); nothing in the app ends or forfeits a game. Found: a refused judge action's
   message stayed on the next game; now it names its game and goes after 8 seconds.
 
+- **Rules and volunteer guidelines (owner, 2026-11-28):** a public **Rules** tab next to Home
+  with the organizers' "SAMP CUP 2025: Official Rules" word for word (page titled "Official
+  Rules"); never reword them in the app. **Guidelines** (the referee guidelines) only for a
+  staff login: the text lives in the database (`Tournament.volunteer_guidelines`, edited in
+  Admin > Overview, served by `GET /api/crew/guidelines`) because it names organizers and the
+  repo and site files are public. New staff role **volunteer**: logs in at /staff, sees only
+  the guidelines (no judging, no admin, no court). Conflicts between the documents and the app,
+  raised with the owner: the documents say a 10-minute timer (the app and the schedule use 12)
+  and 11 points win by 2 (the app records 11 at most, so 12-10 can't be entered); the timeout
+  stops the timer (the judge timer can't pause).
+
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
 - [x] **M1 Data model + team import** (Stage 1)
@@ -273,6 +284,11 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   local stack (DynamoDB Local), secret scan.
 
 ## Session log
+- 2026-11-28 (late): Deployed the judge refusal-message fix myself at the owner's request
+  (plan: Lambda + site bundle only); main fast-forwarded. Owner asked to release every login
+  but admins: 4 player phone logins released, judge `imkp004` removed (snapshot in ~/dev
+  first); 3 pending invitations left for the owner to decide. Built the Rules and volunteer
+  Guidelines tabs (branch `feature/rules-guidelines`).
 - 2026-11-28: Owner asked how late starts work. Built: late starts allowed (already were),
   expected start times for running-late games on every screen, Sabha hold for games that would
   run into it (admin override), bracket places filled early for settled groups. Branch

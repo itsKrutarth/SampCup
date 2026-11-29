@@ -7,7 +7,10 @@ import { api, ApiError } from '../lib/api'
 import { useAuth, type Auth } from '../lib/auth'
 import { loginName } from '../lib/phone'
 
-type StaffUser = { username: string; display_name: string; role: 'admin' | 'judge'; court: number | null; must_change_password: boolean }
+type StaffUser = { username: string; display_name: string; role: 'admin' | 'judge' | 'volunteer'; court: number | null; must_change_password: boolean }
+
+/** Where each staff role starts: admins run the day, judges score, volunteers read the guidelines. */
+const home = (user: StaffUser) => (user.role === 'admin' ? '/admin' : user.role === 'volunteer' ? '/guidelines' : '/judge')
 
 function useSubmit(handler: (form: FormData) => Promise<void>) {
   const [error, setError] = useState('')
@@ -93,10 +96,10 @@ export function StaffLogin() {
     })
     const { user } = result
     signIn(staffAuth(result.token, user))
-    navigate(user.must_change_password ? '/staff/password' : user.role === 'admin' ? '/admin' : '/judge')
+    navigate(user.must_change_password ? '/staff/password' : home(user))
   })
   return (
-    <AuthCard title="Staff login" subtitle="Judges and admins.">
+    <AuthCard title="Staff login" subtitle="Admins, judges and volunteers.">
       <form onSubmit={onSubmit} className="stack">
         <label>
           Username
@@ -129,7 +132,7 @@ export function ChangePassword() {
     })
     if (result.user) {
       signIn(staffAuth(auth!.token, result.user))
-      navigate(result.user.role === 'admin' ? '/admin' : '/judge')
+      navigate(home(result.user))
     } else {
       signIn({ ...auth!, mustChange: false })
       navigate('/my-team')

@@ -9,8 +9,10 @@ import Display from './pages/Display'
 import Home from './pages/Home'
 import Join from './pages/Join'
 import Judge from './pages/Judge'
+import Guidelines from './pages/Guidelines'
 import { ChangePassword, PlayerLogin, StaffLogin } from './pages/Logins'
 import PlayerHome from './pages/PlayerHome'
+import Rules from './pages/Rules'
 import Schedule from './pages/Schedule'
 import Standings from './pages/Standings'
 import TeamPage from './pages/TeamPage'
@@ -21,6 +23,8 @@ export function AppRoutes() {
       <Route path="/display" element={<Display />} />
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="rules" element={<Rules />} />
+        <Route path="guidelines" element={<Guidelines />} />
         <Route path="schedule" element={<Schedule />} />
         <Route path="standings" element={<Standings />} />
         <Route path="bracket" element={<Bracket />} />

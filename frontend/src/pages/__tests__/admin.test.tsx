@@ -42,6 +42,7 @@ describe('overview tab', () => {
     await user.type(screen.getByLabelText('Event date'), '2026-12-13')
     await user.type(screen.getByLabelText('Contacts on the home page'), 'Organizer (555) 010-0100')
     await user.click(screen.getByLabelText('Players can form teams'))
+    await user.type(screen.getByLabelText(/^Volunteer guidelines/), '## Calling Score')
     expect(within(screen.getByRole('region', { name: 'Backup sheet' })).getByText(/Not linked yet/)).toBeInTheDocument()
     const sheet = 'https://docs.google.com/spreadsheets/d/abc/edit'
     await user.type(screen.getByLabelText('Backup sheet address (Google Sheets)'), sheet)
@@ -54,6 +55,7 @@ describe('overview tab', () => {
       venue_address: '184 W. Boylston St',
       age_group: '22-35',
       contacts: 'Organizer (555) 010-0100',
+      volunteer_guidelines: '## Calling Score',
       registration_open: false,
       team_cap: 42,
       backup_sheet_url: sheet,

@@ -54,12 +54,20 @@ def current_session(store: Db, token: Annotated[str, Depends(bearer_token)]) -> 
 SessionDep = Annotated[Session, Depends(current_session)]
 
 
-def current_staff(store: Db, session: SessionDep) -> StaffUser:
+def current_crew(store: Db, session: SessionDep) -> StaffUser:
+    """Anyone with a staff login: admins, judges and volunteers."""
     user = store.get(StaffUser, session.staff_id) if session.staff_id else None
     if user is None or not user.active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Staff only")
     if user.must_change_password:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Choose your own password first")
+    return user
+
+
+def current_staff(user: Annotated[StaffUser, Depends(current_crew)]) -> StaffUser:
+    """Judges and admins (a volunteer login only reads the guidelines)."""
+    if user.role not in ("admin", "judge"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Judges and admins only")
     return user
 
 
@@ -78,6 +86,7 @@ def current_player(store: Db, session: SessionDep) -> Player:
     return player
 
 
+Crew = Annotated[StaffUser, Depends(current_crew)]
 Staff = Annotated[StaffUser, Depends(current_staff)]
 Admin = Annotated[StaffUser, Depends(current_admin)]
 PlayerDep = Annotated[Player, Depends(current_player)]

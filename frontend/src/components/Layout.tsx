@@ -1,4 +1,4 @@
-import { CalendarClock, GitBranch, Gavel, House, ListOrdered, Megaphone, ShieldCheck, UserPlus, UserRound } from 'lucide-react'
+import { BookOpen, CalendarClock, ClipboardList, GitBranch, Gavel, House, ListOrdered, Megaphone, ShieldCheck, UserPlus, UserRound } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 
 import { useAuth } from '../lib/auth'
@@ -43,6 +43,7 @@ function Footer() {
   return (
     <footer className="footer">
       <nav className="footer-links" aria-label="Footer">
+        <NavLink to="/rules">Rules</NavLink>
         <NavLink to="/schedule">Order of play</NavLink>
         <NavLink to="/standings">Group standings</NavLink>
         <NavLink to="/bracket">Knockout bracket</NavLink>
@@ -58,16 +59,22 @@ function Footer() {
 export default function Layout() {
   const { auth } = useAuth()
   const { data } = useApi<Overview>('/public/overview')
-  const account =
+  // the volunteer guidelines: only for a staff login (admins, judges, volunteers)
+  const guidelines = { to: '/guidelines', label: 'Guidelines', short: 'Guide', Icon: ClipboardList }
+  const account: { to: string; label: string; short?: string; Icon: typeof House } =
     auth?.kind === 'player'
       ? { to: '/my-team', label: 'My team', Icon: UserRound }
       : auth?.kind === 'staff'
         ? auth.role === 'admin'
           ? { to: '/admin', label: 'Admin', Icon: ShieldCheck }
-          : { to: '/judge', label: 'Judge', Icon: Gavel }
+          : auth.role === 'volunteer'
+            ? guidelines
+            : { to: '/judge', label: 'Judge', Icon: Gavel }
         : { to: '/join', label: 'Join', Icon: UserPlus }
-  const links = [
+  const links: { to: string; label: string; short?: string; Icon: typeof House }[] = [
     { to: '/', label: 'Home', Icon: House },
+    { to: '/rules', label: 'Rules', Icon: BookOpen },
+    ...(auth?.kind === 'staff' && auth.role !== 'volunteer' ? [guidelines] : []),
     { to: '/schedule', label: 'Schedule', Icon: CalendarClock },
     { to: '/standings', label: 'Standings', Icon: ListOrdered },
     { to: '/bracket', label: 'Bracket', Icon: GitBranch },
@@ -84,10 +91,11 @@ export default function Layout() {
           </span>
         </NavLink>
         <nav className="nav" aria-label="Main">
-          {links.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'}>
+          {links.map(({ to, label, short, Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} aria-label={label}>
               <Icon size={20} />
-              {label}
+              <span className={short ? 'nav-label nav-long' : 'nav-label'}>{label}</span>
+              {short && <span className="nav-label nav-short">{short}</span>}
             </NavLink>
           ))}
         </nav>

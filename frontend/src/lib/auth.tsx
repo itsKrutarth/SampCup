@@ -7,7 +7,7 @@ export type Auth = {
   token: string
   kind: 'player' | 'staff'
   name: string
-  role?: 'admin' | 'judge'
+  role?: 'admin' | 'judge' | 'volunteer'
   court?: number | null
   /** An admin set this password: the user must choose their own before anything else. */
   mustChange?: boolean

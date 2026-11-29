@@ -18,6 +18,7 @@ const COURTS = Array.from({ length: 9 }, (_, i) => i + 1)
 
 function roleLine(user: StaffUser): string {
   if (user.role === 'admin') return 'Admin'
+  if (user.role === 'volunteer') return 'Volunteer (guidelines only)'
   return user.court ? `Court ${user.court}` : 'Any court'
 }
 
@@ -46,7 +47,7 @@ export default function Staff() {
       username: values.get('username'),
       password: values.get('password'),
       role: values.get('role'),
-      court: values.get('court') ? Number(values.get('court')) : null,
+      court: values.get('court') && values.get('role') === 'judge' ? Number(values.get('court')) : null,
     }
     if (await run('/admin/staff', 'POST', body, () => `Added ${String(body.username).toLowerCase()}`)) {
       form.reset()
@@ -60,7 +61,8 @@ export default function Staff() {
       <Status loading={loading} error={error} />
       <p className="hint">
         Usernames are unique and used to log in. A password or PIN you set is temporary: the person chooses their own the
-        first time they log in. Court judges: court1 to court9, role judge, with their court.
+        first time they log in. Court judges: court1 to court9, role judge, with their court. Volunteers (water, setup...)
+        get the volunteer role: they only see the volunteer guidelines.
       </p>
       <div className="table-wrap">
         <table className="cards">
@@ -174,6 +176,7 @@ export default function Staff() {
           <select name="role" defaultValue="judge">
             <option value="judge">judge</option>
             <option value="admin">admin (password 8+ characters)</option>
+            <option value="volunteer">volunteer (reads the volunteer guidelines only)</option>
           </select>
         </label>
         <label>

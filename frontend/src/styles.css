@@ -291,10 +291,77 @@ a {
     background: color-mix(in srgb, var(--gold) 16%, transparent);
   }
 
+  /* seven tabs fit a phone: short labels, and none may push the others off the bar */
+  .nav a {
+    min-width: 0;
+  }
+
+  .nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-long {
+    display: none;
+  }
+
+  .nav-short {
+    display: inline;
+  }
+
   .page,
   .footer {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
+}
+
+/* ------------------------------------------------------------ documents */
+/* the official rules and the volunteer guidelines, as written */
+.doc {
+  display: grid;
+  gap: 1rem;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.doc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--gold);
+}
+
+.doc-head h1 {
+  margin: 0;
+  color: var(--text);
+}
+
+.doc-section h2,
+.doc-section h3 {
+  margin: 0 0 0.6rem;
+}
+
+.doc-section h3 {
+  margin-top: 1rem;
+  color: var(--gold);
+}
+
+.doc-section ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.doc-section ul.doc-sub {
+  margin-top: 0.45rem;
+  list-style: circle;
+}
+
+.nav-short {
+  display: none;
 }
 
 /* ------------------------------------------------------------- banners */

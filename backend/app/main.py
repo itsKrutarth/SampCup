@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.api import admin, auth, judge, public, registration
+from app.api import admin, auth, crew, judge, public, registration
 from app.api.routes import router
 from app.core.config import get_settings
 from app.services.errors import ServiceError
@@ -58,6 +58,7 @@ def create_app() -> FastAPI:
         registration.router,
         auth.router,
         judge.router,
+        crew.router,
         admin.router,
     ):
         app.include_router(module, prefix="/api")

@@ -22,6 +22,10 @@ class Tournament(Record):
     age_group: str = "22-35"
     # Who to ask, as the admin types it (kept in the database, not in the public repo).
     contacts: str = ""
+    # The volunteer guidelines (referees, water, admins...), as an admin pastes them; shown only
+    # to logged-in staff and volunteers. Kept in the database: they name organizers, and the
+    # repo and the site's files are public.
+    volunteer_guidelines: str = ""
     event_date: dt.date | None = None
     timezone: str = "America/New_York"
     registration_open: bool = True

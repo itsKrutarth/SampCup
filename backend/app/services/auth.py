@@ -70,12 +70,19 @@ def end_team_sessions(store: Store, team_id: int) -> None:
     end_sessions(store, team_id=team_id)
 
 
+# admins run the day, judges score their court, volunteers (water, setup...) only read the
+# volunteer guidelines (owner, 2026-11-28)
+ROLES = ("admin", "judge", "volunteer")
+
+
 def _check_staff(username: str, role: str, court: int | None) -> str:
     username = username.strip().lower()
     if not username.isascii() or not username.replace("-", "").replace("_", "").isalnum():
         raise ServiceError("Username may use letters, numbers, - and _")
-    if role not in ("admin", "judge"):
-        raise ServiceError("Role must be admin or judge")
+    if role not in ROLES:
+        raise ServiceError("Role must be admin, judge or volunteer")
+    if role == "volunteer" and court is not None:
+        raise ServiceError("Volunteers have no court")
     if court is not None and not 1 <= court <= 9:
         raise ServiceError("Court must be 1-9")
     return username
