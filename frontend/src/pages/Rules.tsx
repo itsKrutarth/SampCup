@@ -5,7 +5,8 @@ type Item = ReactNode | { text: ReactNode; sub: ReactNode[] }
 
 /**
  * The official rules, word for word from the organizers' document ("SAMP CUP 2025: Official
- * Rules"). Do not reword them here: change the document first (owner, 2026-11-28).
+ * Rules"), with the owner's three changes of 2026-11-28: a 12-minute timer (not 10), first to
+ * 11 (no win by 2), and the closing parenthesis in Timeouts. Do not reword them otherwise.
  */
 const RULES: [string, Item[]][] = [
   [
@@ -41,8 +42,8 @@ const RULES: [string, Item[]][] = [
     [
       'Only the serving team scores points (traditional scoring).',
       <>
-        Games are played to <strong>11 points, win by 2</strong>, or until the <strong>10-minute timer</strong> expires. If
-        the timer runs out and the score is tied, <strong>the next point wins</strong>.
+        Games are played to <strong>11 points</strong>, or until the <strong>12-minute timer</strong> expires. If the timer
+        runs out and the score is tied, <strong>the next point wins</strong>.
       </>,
       'Score in doubles is called: server’s score – receiver’s score – server number (1 or 2).',
     ],
@@ -90,7 +91,7 @@ const RULES: [string, Item[]][] = [
   ],
   [
     '8. Timeouts',
-    ['In casual play, teams can take a quick break if needed. (Official rules: one 30 second timeout per game to 11.'],
+    ['In casual play, teams can take a quick break if needed. (Official rules: one 30 second timeout per game to 11.)'],
   ],
   ['9. Sportsmanship', ['Fair play and honesty are expected. Doubtful calls should favor the opponent.', 'No trash talk']],
 ]

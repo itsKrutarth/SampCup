@@ -144,6 +144,39 @@ def start_match(store: Store, match_id: int, user: StaffUser, early: bool = Fals
     return match
 
 
+def _in_play(store: Store, match_id: int, user: StaffUser) -> Match:
+    match = get_match(store, match_id)
+    check_court(user, match)
+    if match.status == "completed":  # finished meanwhile, perhaps on another phone
+        raise Conflict("This game is already final. Ask an admin to correct it.")
+    if match.status != "in_progress":
+        raise Conflict("Start the game first")
+    return match
+
+
+def pause_match(store: Store, match_id: int, user: StaffUser) -> Match:
+    """Stop the game timer (a team's timeout). Sent twice, it stays paused from the first."""
+    match = _in_play(store, match_id, user)
+    if match.paused_at is None:
+        match.paused_at = clock(store)
+        save_match(store, match)
+    return match
+
+
+def resume_match(store: Store, match_id: int, user: StaffUser) -> Match:
+    """Run the game timer again; the paused time is left out of the game's time."""
+    match = _in_play(store, match_id, user)
+    if match.paused_at is not None:
+        match.paused_seconds += _paused_for(match, clock(store))
+        match.paused_at = None
+        save_match(store, match)
+    return match
+
+
+def _paused_for(match: Match, until: datetime) -> int:
+    return max(0, int((until - match.paused_at).total_seconds())) if match.paused_at else 0
+
+
 def live_score(store: Store, match_id: int, score_a: int, score_b: int, user: StaffUser) -> Match:
     match = get_match(store, match_id)
     check_court(user, match)
@@ -193,7 +226,10 @@ def finish_match(
     ended = clock(store)
     elapsed = CLOCK_CAP
     if match.started_at:  # never negative, even if a mock clock stopped during the game
-        elapsed = max(0, int((ended - match.started_at).total_seconds()))
+        played = (ended - match.started_at).total_seconds()
+        elapsed = max(0, int(played) - match.paused_seconds - _paused_for(match, ended))
+    match.paused_seconds += _paused_for(match, ended)
+    match.paused_at = None
     match.ended_at = ended
     _set_result(match, score_a, score_b, end_reason, elapsed)
     save_match(store, match)
@@ -283,7 +319,8 @@ def reset_match(
     old = _snapshot(match)
     match.status = "scheduled"
     match.score_a = match.score_b = match.end_reason = match.seconds = match.winner_id = None
-    match.started_at = match.ended_at = None
+    match.started_at = match.ended_at = match.paused_at = None
+    match.paused_seconds = 0
     save_match(store, match)
     _audit(store, match, "reset", old, user.username, reason.strip())
     return match, refresh_bracket(store)

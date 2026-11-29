@@ -1,4 +1,4 @@
-import { Clock3, Flag, Hourglass, LogOut, Minus, Play, Plus, Timer as TimerIcon, Wifi, WifiOff } from 'lucide-react'
+import { Clock3, Flag, Hourglass, LogOut, Minus, Pause, Play, Plus, Timer as TimerIcon, Wifi, WifiOff } from 'lucide-react'
 import { useContext, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 
@@ -24,12 +24,15 @@ export function untilStart(seconds: number): string {
 
 type Send = (action: Action, body?: Record<string, unknown>) => void
 
-function Timer({ startedAt, now }: { startedAt: number; now: number }) {
-  const left = GAME_SECONDS - (now - startedAt) / 1000
+/** The 12-minute game timer; it stands still while paused (a timeout). */
+function Timer({ startedAt, now, pausedAt, pausedMs }: { startedAt: number; now: number; pausedAt: number | null; pausedMs: number }) {
+  const left = GAME_SECONDS - ((pausedAt ?? now) - startedAt - pausedMs) / 1000
   const share = Math.max(0, left / GAME_SECONDS)
+  const state = left <= 0 ? 'timer done' : pausedAt !== null ? 'timer paused' : 'timer'
   return (
-    <p className={left <= 0 ? 'timer done' : 'timer'} aria-label="Time left" style={{ '--left': share } as CSSProperties}>
+    <p className={state} aria-label="Time left" style={{ '--left': share } as CSSProperties}>
       {left > 0 ? clock(left) : 'Time!'}
+      {pausedAt !== null && left > 0 && <small>Paused</small>}
     </p>
   )
 }
@@ -56,6 +59,18 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
     match.started_at ? Date.parse(match.started_at) : null,
   )
   const [step, setStep] = useState<'play' | 'sudden' | 'forfeit' | 'sent'>('play')
+  // a timeout stops the timer; the server keeps the paused time too (not game time)
+  const [pausedAt, setPausedAt] = useState<number | null>(match.paused_at ? Date.parse(match.paused_at) : null)
+  const [pausedMs, setPausedMs] = useState((match.paused_seconds ?? 0) * 1000)
+  const pause = () => {
+    setPausedAt(now)
+    send('pause')
+  }
+  const resume = () => {
+    if (pausedAt !== null) setPausedMs((ms) => ms + Math.max(0, now - pausedAt))
+    setPausedAt(null)
+    send('resume')
+  }
   const [a, b] = scores
   const names = [teamLabel(match.team_a, match.source_a), teamLabel(match.team_b, match.source_b)]
 
@@ -125,7 +140,18 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
   return (
     <section className="scorecard" aria-label="Current game">
       <h2>{match.round}</h2>
-      <Timer startedAt={startedAt} now={now} />
+      <Timer startedAt={startedAt} now={now} pausedAt={pausedAt} pausedMs={pausedMs} />
+      {pausedAt === null ? (
+        <button type="button" className="secondary timer-button" onClick={pause}>
+          <Pause size={18} />
+          Pause timer
+        </button>
+      ) : (
+        <button type="button" className="timer-button" onClick={resume}>
+          <Play size={18} />
+          Resume timer
+        </button>
+      )}
       <div className="scores">
         {([0, 1] as const).map((side) => (
           <div key={side} className="team-score">

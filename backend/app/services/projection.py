@@ -48,8 +48,11 @@ def expected_starts(matches: list[Match], timing: DayTiming, now: datetime) -> d
         if match.status == "completed":
             taken(match, match.ended_at or (match.started_at or match.scheduled_at) + game)
             continue
-        if match.status == "in_progress":
-            taken(match, max((match.started_at or now) + game, now))
+        if match.status == "in_progress":  # paused time (a timeout) adds to its end
+            paused = timedelta(seconds=match.paused_seconds)
+            if match.paused_at:
+                paused += now - match.paused_at
+            taken(match, max((match.started_at or now) + paused + game, now))
             continue
         waits = [court_free.get(match.court)]
         waits += [team_free.get(t) for t in (match.team_a_id, match.team_b_id) if t]
@@ -72,7 +75,7 @@ def typical_length(matches: list[Match], longest: timedelta) -> timedelta:
     """How long games have taken today: the median of finished games (6 minutes up to the
     clock's length), or the clock's length until five games are in."""
     lengths = [
-        m.ended_at - m.started_at
+        m.ended_at - m.started_at - timedelta(seconds=m.paused_seconds)
         for m in matches
         if m.status == "completed" and m.started_at and m.ended_at and m.end_reason != "forfeit"
     ]

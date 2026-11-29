@@ -24,6 +24,9 @@ export type Match = {
   winner_id: number | null
   started_at: string | null
   ended_at: string | null
+  /** The referee paused the timer (a timeout): since when, and the seconds of earlier pauses. */
+  paused_at?: string | null
+  paused_seconds?: number
   prereqs: string[]
   version: number
   warnings?: string[]

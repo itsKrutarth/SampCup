@@ -174,6 +174,8 @@ class Lookup:
             "winner_id": match.winner_id,
             "started_at": iso(match.started_at),
             "ended_at": iso(match.ended_at),
+            "paused_at": iso(match.paused_at),  # the timer is paused (a timeout)
+            "paused_seconds": match.paused_seconds,
             "prereqs": match.prereqs,
             "version": match.version,
         }

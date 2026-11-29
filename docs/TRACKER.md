@@ -254,10 +254,10 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   staff login: the text lives in the database (`Tournament.volunteer_guidelines`, edited in
   Admin > Overview, served by `GET /api/crew/guidelines`) because it names organizers and the
   repo and site files are public. New staff role **volunteer**: logs in at /staff, sees only
-  the guidelines (no judging, no admin, no court). Conflicts between the documents and the app,
-  raised with the owner: the documents say a 10-minute timer (the app and the schedule use 12)
-  and 11 points win by 2 (the app records 11 at most, so 12-10 can't be entered); the timeout
-  stops the timer (the judge timer can't pause).
+  the guidelines (no judging, no admin, no court). Owner settled the documents' conflicts with
+  the app: the timer is **12 minutes** (the documents said 10: changed to 12), **first to 11, no
+  win by 2** (removed from both texts), and the judge timer got **Pause/Resume** for timeouts
+  (paused time is kept on the server and left out of the game's time). Typo fixed in Rules 8.
 
 ## Milestones
 - [x] **M0 Foundation** (Stage 0)
@@ -289,6 +289,8 @@ Requirements live in `Tournament Resources/`; milestones below follow `04_BUILD_
   but admins: 4 player phone logins released, judge `imkp004` removed (snapshot in ~/dev
   first); 3 pending invitations left for the owner to decide. Built the Rules and volunteer
   Guidelines tabs (branch `feature/rules-guidelines`).
+  Then the owner's answers: 12 minutes, first to 11, a Pause button, fix the typo; all 3
+  pending invitations cancelled (players will register and invite again).
 - 2026-11-28: Owner asked how late starts work. Built: late starts allowed (already were),
   expected start times for running-late games on every screen, Sabha hold for games that would
   run into it (admin override), bracket places filled early for settled groups. Branch

@@ -307,3 +307,29 @@ def test_bracket_refresh_gives_up_politely(store: Store, monkeypatch: pytest.Mon
     assert scoring.refresh_bracket(store, attempts=2) == [
         "The bracket is busy; it updates with the next result"
     ]
+
+
+def test_the_referee_pauses_the_timer_for_a_timeout(
+    client: TestClient, store: Store, judge: dict, game: Match, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner, 2026-11-28: each team's 30-second timeout stops the 12-minute timer; paused
+    time is not game time (not on the timer, not in the tiebreak)."""
+    start = game.scheduled_at
+    minute = dt.timedelta(minutes=1)
+    set_clock(monkeypatch, start)
+    assert act(client, judge, game, "pause").status_code == 409  # not started yet
+    act(client, judge, game, "start")
+    set_clock(monkeypatch, start + 5 * minute)
+    assert act(client, judge, game, "pause").json()["paused_at"] is not None
+    act(client, judge, game, "pause")  # sent twice (a retry): still paused from the first
+    set_clock(monkeypatch, start + 5.5 * minute)
+    resumed = act(client, judge, game, "resume").json()
+    assert resumed["paused_at"] is None and 29 <= resumed["paused_seconds"] <= 31
+    assert act(client, judge, game, "resume").json()["paused_seconds"] == resumed["paused_seconds"]
+    set_clock(monkeypatch, start + 8 * minute)
+    act(client, judge, game, "pause")  # the other team's timeout; the game ends meanwhile
+    set_clock(monkeypatch, start + 8.5 * minute)
+    final = act(client, judge, game, "finish", score_a=11, score_b=7, end_reason="reached_11")
+    # 8:30 on the clock, 1:00 of it paused: 7:30 of play
+    assert 448 <= final.json()["seconds"] <= 452 and final.json()["paused_at"] is None
+    assert act(client, judge, game, "pause").status_code == 409  # over

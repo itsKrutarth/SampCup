@@ -65,6 +65,16 @@ def start(match_id: int, user: Staff, store: Db, body: Start | None = None) -> d
     return _out(store, scoring.start_match(store, match_id, user, early=early))
 
 
+@router.post("/matches/{match_id}/pause")
+def pause(match_id: int, user: Staff, store: Db) -> dict[str, Any]:
+    return _out(store, scoring.pause_match(store, match_id, user))
+
+
+@router.post("/matches/{match_id}/resume")
+def resume(match_id: int, user: Staff, store: Db) -> dict[str, Any]:
+    return _out(store, scoring.resume_match(store, match_id, user))
+
+
 @router.post("/matches/{match_id}/score")
 def score(match_id: int, body: Score, user: Staff, store: Db) -> dict[str, Any]:
     return _out(store, scoring.live_score(store, match_id, body.score_a, body.score_b, user))

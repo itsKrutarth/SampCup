@@ -216,6 +216,35 @@ describe('judge screen', () => {
     }
   })
 
+  it('pauses the timer for a timeout and runs it again', async () => {
+    const playing = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', score_a: 3, score_b: 2 })
+    const { sent } = mockApi({
+      'GET /judge/matches?court=1': board(playing, [], { now: '2026-12-12T23:00:00Z' }),
+      'POST /judge/matches/1/pause': { ...playing, paused_at: '2026-12-12T23:00:00Z' },
+      'POST /judge/matches/1/resume': { ...playing, paused_seconds: 30 },
+    })
+    const user = userEvent.setup()
+    renderAt('/judge', JUDGE)
+    const timer = await screen.findByLabelText('Time left')
+    expect(timer).toHaveTextContent(/^[67]:\d\d$/)
+    await user.click(screen.getByRole('button', { name: 'Pause timer' }))
+    expect(timer).toHaveTextContent('Paused')
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/pause')).toHaveLength(1))
+    await user.click(screen.getByRole('button', { name: 'Resume timer' }))
+    expect(timer).not.toHaveTextContent('Paused')
+    await waitFor(() => expect(sent('POST', '/judge/matches/1/resume')).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Pause timer' })).toBeInTheDocument()
+  })
+
+  it('shows a game that was paused on another phone as paused', async () => {
+    const paused = match({ status: 'in_progress', started_at: '2026-12-12T22:55:00Z', paused_at: '2026-12-12T22:58:00Z', paused_seconds: 30 })
+    mockApi({ 'GET /judge/matches?court=1': board(paused, [], { now: '2026-12-12T23:00:00Z' }) })
+    renderAt('/judge', JUDGE)
+    // 12:00 - (3:00 played until the pause - 0:30 of an earlier pause) = 9:30, standing still
+    expect(await screen.findByLabelText('Time left')).toHaveTextContent('9:30Paused')
+    expect(screen.getByRole('button', { name: 'Resume timer' })).toBeInTheDocument()
+  })
+
   it('formats the wait before a game', () => {
     expect(untilStart(65)).toBe('1:05')
     expect(untilStart(3 * 3600 + 120)).toBe('3h 2m')

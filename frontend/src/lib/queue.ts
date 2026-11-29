@@ -2,7 +2,7 @@ import { api, ApiError } from './api'
 import { load, save } from './storage'
 import type { Match } from './types'
 
-export type Action = 'start' | 'score' | 'finish' | 'forfeit'
+export type Action = 'start' | 'score' | 'finish' | 'forfeit' | 'pause' | 'resume'
 export type Queued = { matchId: number; action: Action; body?: Record<string, unknown> }
 /** `refused`: the game whose action the server refused (its message is about that game). */
 type State = { pending: number; error: string | null; offline: boolean; refused: number | null }

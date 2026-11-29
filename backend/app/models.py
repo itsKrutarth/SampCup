@@ -192,6 +192,10 @@ class Match(Record):
     winner_id: int | None = None
     started_at: dt.datetime | None = None
     ended_at: dt.datetime | None = None
+    # The referee paused the timer (a timeout, owner 2026-11-28): since when, and the seconds of
+    # earlier pauses. Paused time is not game time: not on the timer, not in the tiebreak.
+    paused_at: dt.datetime | None = None
+    paused_seconds: int = 0
     version: int = 1
 
 
