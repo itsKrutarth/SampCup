@@ -56,11 +56,39 @@ def test_a_late_start_pushes_its_courts_games_and_its_teams_next_games() -> None
     assert expected[4] == expected[3]  # team 3 comes over from court 4
     assert expected[5] == at(17) and expected[6] == at(85)
     shown = {m.id: running_late(m, expected[m.id]) for m in day if m.id in expected}
-    assert shown == {2: expected[2], 3: expected[3], 4: expected[4], 5: None, 6: None}
+    # 4 minutes late for the next game; the one after is within a minute again: not shown
+    assert shown == {2: expected[2], 3: None, 4: None, 5: None, 6: None}
     # the late game ended early (11 points in 8 minutes): the court is nearly back on time
     day[0].status, day[0].ended_at = "completed", at(15)
     caught_up = expected_starts(day, TIMING, now=at(16))
-    assert caught_up[2] == at(18) and running_late(day[1], caught_up[2]) is None
+    assert caught_up[2] == at(17) and running_late(day[1], caught_up[2]) is None  # on time
+
+
+def test_expected_times_follow_how_long_games_take_today() -> None:
+    """Games that end before the clock bring a late court back sooner: the estimate uses the
+    day's typical game (the median), not the full 12 minutes, once five games are in."""
+    done = [
+        game(
+            i,
+            9,
+            -60 + i,
+            20 + 2 * i,
+            21 + 2 * i,
+            status="completed",
+            started_at=at(-60 + i),
+            ended_at=at(-51 + i),
+            end_reason="reached_11",
+        )
+        for i in range(1, 6)
+    ]  # five finished games of 9 minutes
+    day = [
+        *done,
+        game(10, 4, 0, 1, 2, status="in_progress", started_at=at(7)),
+        game(11, 4, 17, 3, 4),
+    ]
+    expected = expected_starts(day, TIMING, now=at(8))
+    assert expected[11] == at(7 + 9) + CHANGEOVER  # not 7 + 12
+    assert expected_starts(day[3:], TIMING, now=at(8))[11] == at(7 + 12) + CHANGEOVER  # too few
 
 
 def test_sabha_comes_first_and_the_bracket_waits_for_its_groups() -> None:

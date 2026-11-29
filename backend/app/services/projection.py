@@ -6,25 +6,27 @@ that out from what has happened so far, without changing anyone's scheduled time
 that catches up (games ending before the clock) is back on time by itself:
 
 - a game starts no earlier than its scheduled time, and not before now;
-- a game runs at most the game length (the clock ends it); a court and a team each need a
-  CHANGEOVER between games;
+- a game takes as long as games have taken today (`typical_length`: the median of finished
+  games; the full 12 minutes until a few are in), so a screen rarely shows a time later than
+  the game really starts; a court and a team each need a CHANGEOVER between games;
 - Sabha comes first: a game that cannot finish before Sabha starts waits until it ends;
 - a knockout game waits for the games it needs, and one whose teams are not known yet waits
   for the groups it draws from (a group settled early fills the bracket at once).
 """
 
 from datetime import datetime, timedelta
+from statistics import median
 
 from app.models import Match
 from app.services.schedule import DayTiming
 
-CHANGEOVER = timedelta(minutes=3)
+CHANGEOVER = timedelta(minutes=2)
 SHOW_FROM = timedelta(minutes=3)  # later than this behind its time: show the expected time
 
 
 def expected_starts(matches: list[Match], timing: DayTiming, now: datetime) -> dict[int, datetime]:
     """The expected start of every game that has not started, by match id."""
-    game = timing.game
+    game = typical_length(matches, timing.game)
     court_free: dict[int, datetime] = {}
     team_free: dict[int, datetime] = {}
     ended: dict[str, datetime] = {}  # expected (or real) end, by game code
@@ -59,11 +61,24 @@ def expected_starts(matches: list[Match], timing: DayTiming, now: datetime) -> d
                 elif ref:
                     waits.append(group_left.get(ref[0]))  # "A1": group A's places
         start = max([match.scheduled_at, now] + [w + CHANGEOVER for w in waits if w])
-        if start < timing.sabha_end and start + game > timing.sabha_start:
+        if start < timing.sabha_end and start + timing.game > timing.sabha_start:  # could run 12
             start = timing.sabha_end
         out[match.id] = start
         taken(match, start + game)
     return out
+
+
+def typical_length(matches: list[Match], longest: timedelta) -> timedelta:
+    """How long games have taken today: the median of finished games (6 minutes up to the
+    clock's length), or the clock's length until five games are in."""
+    lengths = [
+        m.ended_at - m.started_at
+        for m in matches
+        if m.status == "completed" and m.started_at and m.ended_at and m.end_reason != "forfeit"
+    ]
+    if len(lengths) < 5:
+        return longest
+    return min(longest, max(timedelta(minutes=6), median(lengths)))
 
 
 def running_late(match: Match, expected: datetime | None) -> datetime | None:
