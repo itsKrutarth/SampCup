@@ -153,6 +153,16 @@ describe('judge screen', () => {
     expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
   })
 
+  it('counts down to the game and says which team is still playing elsewhere', async () => {
+    mockApi({
+      'GET /judge/matches?court=1': board(match(), [], { now: '2026-12-12T14:55:00Z', waiting: 'Dink Squad is still playing on court 4' }),
+    })
+    renderAt('/judge', JUDGE)
+    expect(await screen.findByRole('timer')).toHaveTextContent(/Starts in [45]:\d\d/)
+    expect(screen.getByRole('status')).toHaveTextContent('Dink Squad is still playing on court 4')
+    expect(screen.getByRole('button', { name: 'Start at 10:00 AM' })).toBeDisabled()
+  })
+
   it('holds a game that would run into Sabha; an admin may start it anyway', async () => {
     const held = 'Sabha starts at 3:30 PM: play this game after Sabha, from 4:30 PM'
     const later = match({ id: 2, code: 'G002', scheduled_at: '2026-12-12T15:17:00+00:00', expected_at: '2026-12-12T21:30:00+00:00' })

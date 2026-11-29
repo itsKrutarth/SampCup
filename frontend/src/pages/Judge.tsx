@@ -86,16 +86,16 @@ export function ScoreCard({ match, send, waiting = null, offset = 0, canStartEar
         <p className="versus">
           {names[0]} <span>vs</span> {names[1]}
         </p>
-        {waiting ? (
+        {/* the countdown to the game's time, and why it can't start yet (a team still on another court) */}
+        {early && (
+          <p className="countdown-start" role="timer" aria-label="Time until this game starts">
+            <Clock3 size={18} /> Starts in <strong>{untilStart(wait)}</strong>
+          </p>
+        )}
+        {waiting && (
           <p role="status" className="warning">
             <Hourglass size={18} /> {waiting}
           </p>
-        ) : (
-          early && (
-            <p className="countdown-start" role="timer" aria-label="Time until this game starts">
-              <Clock3 size={18} /> Starts in <strong>{untilStart(wait)}</strong>
-            </p>
-          )
         )}
         <button
           type="button"
