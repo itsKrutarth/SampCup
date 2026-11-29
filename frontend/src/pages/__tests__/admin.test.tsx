@@ -104,6 +104,7 @@ describe('players tab', () => {
     const user = userEvent.setup()
     renderAt('/admin/players', ADMIN)
     expect(await screen.findByText('Dev Tester (removed)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Players: 1 active, 1 switched off' })).toBeInTheDocument()
     expect(screen.getByText('aarav@example.com')).toBeInTheDocument()
     const helpers = await screen.findByRole('table', { name: 'Volunteers' })
     expect(within(helpers).getByText('Hari Judge')).toBeInTheDocument()

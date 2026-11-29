@@ -225,6 +225,8 @@ export default function Players() {
       .toLowerCase()
       .includes(filter.toLowerCase())
   const shown = (data ?? []).filter(matches)
+  const active = (data ?? []).filter((p) => p.active).length
+  const removed = (data?.length ?? 0) - active
   const helpers = (volunteers.data ?? []).filter(matches)
   return (
     <>
@@ -268,7 +270,16 @@ export default function Players() {
           <ImportReport report={report} />
         </div>
       )}
-      <h2>Players ({data?.length ?? 0})</h2>
+      <h2>
+        Players: {active} active
+        {removed > 0 && `, ${removed} switched off`}
+      </h2>
+      {removed > 0 && (
+        <p className="hint">
+          Switched off: not in the latest registration file, or now marked as a volunteer. They stay greyed out below, with their
+          history; Admin, Overview counts only active players.
+        </p>
+      )}
       <input placeholder="Search name, center, email or ID" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search players" />
       <Status loading={loading} error={error} />
       <div className="table-wrap">
