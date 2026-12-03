@@ -125,6 +125,8 @@ def parse_players(
     columns: dict[int, str] = {}
     for i, header in enumerate(rows[0]):
         key = _key(header)
+        if key not in FIELDS:  # "FirstName (metadata)": the export's note in brackets
+            key = _key(re.sub(r"\(.*?\)", "", str(header or "")))
         if key in FIELDS:
             columns[i] = FIELDS[key]
         elif "shirt" in key:

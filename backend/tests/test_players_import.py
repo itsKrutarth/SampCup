@@ -288,6 +288,20 @@ def test_same_names_in_one_center_are_flagged_not_merged(store: Store) -> None:
     assert report["possible_duplicates"] == ["Aarav Patel (North)"]
 
 
+def test_the_december_export_with_notes_in_its_headers(store: Store) -> None:
+    # 2026-12-03: "FirstName (metadata)", an Amount column, emails and centers as before
+    header = ["Amount", "Customer Email", "LastName (metadata)", "FirstName (metadata)"]
+    header += ["MISID", "Center", "Volunteer"]
+    rows = [
+        [50, "aarav.patel@example.com", "Patel", "Aarav", None, "Boston", None],
+        [15, "om.amin@example.com", "Amin", "Om", None, "Hartford", "Yes"],
+    ]
+    report = import_players(store, xlsx(rows, header))
+    assert (report["added"], report["volunteers"]) == (1, 1)
+    player = find(store, Player, first_name="Aarav")
+    assert (player.center, player.email) == ("Boston", "aarav.patel@example.com")
+
+
 def test_csv_exports_work_too(store: Store) -> None:
     content = ("﻿" + ",".join(HEADER) + "\n" + "NE,Cup,North,Z,Aarav,Tester,Male,77,M\n").encode()
     assert import_players(store, content)["added"] == 1
