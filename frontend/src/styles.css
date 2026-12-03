@@ -2507,3 +2507,501 @@ button.big {
   letter-spacing: 0.18em;
   color: var(--gold);
 }
+
+/* ------------------------------------------------------ live TV board (/live) */
+/* One screen, no scrolling, sized from the screen height so it reads from across the hall.
+   Inside each court tile, sizes follow the tile (container units), so 1, 4 or 9 tiles all fit. */
+
+.lv {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1.2vh;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1.6vh 1.5vw;
+  overflow: hidden;
+  color: #f2f4fb;
+  background:
+    radial-gradient(70% 55% at 100% 0%, rgb(216 40 60 / 32%), transparent 60%),
+    radial-gradient(60% 50% at 0% 100%, rgb(75 156 255 / 18%), transparent 60%),
+    var(--navy-950);
+  --muted: #a6aecb;
+  --line: #273055;
+}
+
+.lv.idle {
+  cursor: none;
+}
+
+.lv-head {
+  display: flex;
+  align-items: center;
+  gap: 1.2vw;
+  min-width: 0;
+}
+
+.lv-head img {
+  width: auto;
+  height: 7.5vh;
+}
+
+.lv-title {
+  min-width: 0;
+}
+
+.lv-title h1 {
+  margin: 0;
+  font-family: var(--font-wordmark);
+  font-size: 4.6vh;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lv-title p {
+  margin: 0.4vh 0 0;
+  font-size: 1.9vh;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.lv-status {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  margin-left: auto;
+  font-size: 2.4vh;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lv-phase {
+  padding: 0.5vh 1vw;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--cream);
+}
+
+.lv-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6vw;
+  font-weight: 700;
+}
+
+.lv-count .live-dot {
+  width: 1.4vh;
+  height: 1.4vh;
+}
+
+.lv-clock {
+  font-family: var(--font-display);
+  font-size: 6.4vh;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.lv-clock em {
+  margin-right: 0.6vw;
+  font-family: var(--font-body);
+  font-size: 2vh;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--gold);
+  vertical-align: middle;
+}
+
+.lv-main {
+  display: grid;
+  min-height: 0;
+}
+
+.lv-grid {
+  display: grid;
+  gap: 1.2vh;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  min-height: 0;
+}
+
+.lv-tile {
+  container-type: size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.8vh 1.3vw 1.6vh;
+  overflow: hidden;
+  border-radius: 1.6vh;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--navy-800), var(--navy-900));
+  box-shadow: var(--shadow);
+}
+
+/* the group's color (a gradient for knockout games) along the top */
+.lv-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.7vh;
+  background: var(--accent, var(--line));
+}
+
+.lv-tile.on {
+  border-color: color-mix(in srgb, var(--red) 70%, var(--line));
+  box-shadow: 0 0 0 0.3vh color-mix(in srgb, var(--red) 30%, transparent), var(--shadow);
+}
+
+.lv-tile.free {
+  opacity: 0.55;
+}
+
+.lv-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 2.5cqw;
+  min-width: 0;
+  font-size: 2vh;
+  font-size: min(9cqh, 4.6cqw);
+}
+
+.lv-court {
+  font-family: var(--font-display);
+  font-size: 1.35em;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--cream);
+}
+
+.lv-tag {
+  padding: 0.15em 0.6em;
+  border-radius: 999px;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: rgb(255 255 255 / 10%);
+  color: var(--muted);
+}
+
+.lv-tag.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  background: var(--red);
+  color: #fff;
+}
+
+.lv-tag .live-dot {
+  width: 0.55em;
+  height: 0.55em;
+  background: #fff;
+}
+
+.lv-round {
+  margin-left: auto;
+  overflow: hidden;
+  font-size: 0.72em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.lv-side {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 3cqw;
+  min-width: 0;
+  min-height: 0;
+  font-size: 3vh;
+  font-size: min(12cqh, 5.6cqw);
+}
+
+.lv-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 0.3em;
+  font-family: var(--font-display);
+  font-size: 0.9em;
+  line-height: 1;
+  color: #fff;
+  background: var(--accent, #5d6582);
+}
+
+.lv-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-score {
+  flex: none;
+  min-width: 1.2em;
+  font-family: var(--font-display);
+  font-size: 5vh;
+  font-size: min(21cqh, 10cqw);
+  line-height: 0.85;
+  text-align: right;
+  color: #fff;
+  animation: lv-pop 0.7s ease-out;
+}
+
+.lv-side.lead .lv-name {
+  color: #fff;
+}
+
+.lv-side.lead .lv-score {
+  color: var(--gold);
+}
+
+.lv-side:not(.lead) .lv-name {
+  color: #d6dbec;
+}
+
+@keyframes lv-pop {
+  0% {
+    transform: scale(1.35);
+    color: var(--gold);
+    text-shadow: 0 0 0.4em rgb(232 178 46 / 70%);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.lv-clockline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5cqh 2.5cqw;
+  font-size: 2vh;
+  font-size: min(8.5cqh, 4.4cqw);
+}
+
+.lv-timer,
+.lv-when {
+  font-family: var(--font-display);
+  font-size: 1.6em;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.lv-timer.paused {
+  color: var(--gold);
+}
+
+.lv-timer.done {
+  color: var(--danger);
+}
+
+.lv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0.65em;
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: rgb(255 255 255 / 10%);
+  color: var(--cream);
+}
+
+.lv-chip.timeout {
+  background: var(--gold);
+  color: var(--navy-950);
+}
+
+.lv-chip.stop {
+  background: var(--red);
+  color: #fff;
+}
+
+.lv-chip.late {
+  background: var(--warning-soft);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgb(232 178 46 / 45%);
+}
+
+/* time left on the game clock, as a shrinking bar */
+.lv-bar {
+  flex: 1 1 20%;
+  min-width: 15%;
+  height: 0.45em;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.lv-bar span {
+  display: block;
+  width: calc(var(--left) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold), var(--red));
+  transition: width 1s linear;
+}
+
+.lv-after {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.8vh;
+  font-size: min(7.5cqh, 3.6cqw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.lv-free {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: 0;
+  font-size: 2vh;
+  font-size: min(9cqh, 4.6cqw);
+  color: var(--muted);
+}
+
+.lv-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  min-height: 0;
+  text-align: center;
+}
+
+.lv-hero img {
+  width: auto;
+  height: 24vh;
+}
+
+.lv-trophy {
+  width: 18vh;
+  height: 18vh;
+  color: var(--gold);
+  filter: drop-shadow(0 1vh 3vh rgb(232 178 46 / 40%));
+}
+
+.lv-hero-label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 6vh;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.lv-hero-name {
+  margin: 0;
+  font-family: var(--font-wordmark);
+  font-size: 13vh;
+  line-height: 1;
+}
+
+.lv-hero-sub {
+  margin: 0;
+  font-size: 3vh;
+  color: var(--muted);
+}
+
+.lv-countdown .countdown {
+  grid-template-columns: repeat(4, 16vh);
+  gap: 2vh;
+}
+
+.lv-countdown .countdown div {
+  padding: 2vh 0.5vh;
+}
+
+.lv-countdown .countdown strong {
+  font-size: 9vh;
+}
+
+.lv-countdown .countdown span {
+  font-size: 2vh;
+}
+
+.lv-empty {
+  place-self: center;
+  font-size: 3vh;
+  color: var(--muted);
+}
+
+.lv-foot {
+  min-width: 0;
+}
+
+.lv-banner,
+.lv-foot-note {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  margin: 0;
+  overflow: hidden;
+  font-size: 2.8vh;
+  white-space: nowrap;
+}
+
+.lv-banner {
+  padding: 1vh 1.4vw;
+  border-radius: 1.2vh;
+  background: var(--gradient);
+  color: #fff;
+  animation: lv-slide 0.6s ease-out;
+}
+
+.lv-banner span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-foot-note {
+  justify-content: center;
+  font-size: 2.2vh;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+@keyframes lv-slide {
+  from {
+    opacity: 0;
+    transform: translateY(1vh);
+  }
+}
+
+.lv-full {
+  position: fixed;
+  right: 1.5vw;
+  bottom: 9vh;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cream);
+  background: var(--navy-800);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
