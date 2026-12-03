@@ -134,6 +134,7 @@ def test_invite_then_partner_claims_and_accepts(client: TestClient, store: Store
     assert page["name"] == "Smash Bros" and len(page["players"]) == 2
     public = client.get("/api/public/teams").json()
     assert public[0]["players"][0]["name"] in (a.full_name, b.full_name)
+    assert {p["first_name"] for p in public[0]["players"]} == {a.first_name, b.first_name}
 
 
 def test_request_rules(client: TestClient, store: Store) -> None:

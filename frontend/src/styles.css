@@ -2739,8 +2739,15 @@ button.big {
   background: var(--accent, #5d6582);
 }
 
-.lv-name {
+/* team name, and the players' first names under it */
+.lv-who {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lv-name {
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
@@ -2759,6 +2766,23 @@ button.big {
   text-align: right;
   color: #fff;
   animation: lv-pop 0.7s ease-out;
+}
+
+.lv-players {
+  overflow: hidden;
+  margin-top: 0.1em;
+  font-size: 0.62em;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* with the names under them, team names step down a little so a full grid still fits */
+.lv-tile:has(.lv-players) .lv-side {
+  font-size: min(11cqh, 6.2cqw);
 }
 
 .lv-side.lead .lv-name {

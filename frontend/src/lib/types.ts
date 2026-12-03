@@ -118,6 +118,6 @@ export type TeamOut = TeamBrief & {
   center: string
   status: 'active' | 'waitlist' | 'withdrawn'
   lunch_start: string | null
-  players: { id: number; name: string }[]
+  players: { id: number; name: string; first_name?: string }[]
   checked_in?: boolean
 }

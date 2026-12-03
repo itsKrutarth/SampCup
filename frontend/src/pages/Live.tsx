@@ -7,7 +7,7 @@ import { accent, TAGLINE } from '../lib/brand'
 import { MockClockContext, useNow, venueNow } from '../lib/clock'
 import { clock, dateLong, time } from '../lib/format'
 import { useApi } from '../lib/live'
-import type { Announcement, Match, Overview, TeamBrief } from '../lib/types'
+import type { Announcement, Match, Overview, TeamBrief, TeamOut } from '../lib/types'
 
 // the same game clock as the referee's timer (Judge.tsx): 12 minutes, a 30-second timeout each
 const GAME_SECONDS = 12 * 60
@@ -18,6 +18,8 @@ const REFRESH_MS = 3000
 // no fresh answer for this long: say so on screen (the last scores stay up)
 const STALE_MS = 20_000
 const BANNER_MS = 8000
+// players' names hardly change on the day: the team list once a minute is plenty
+const TEAMS_MS = 60_000
 const IDLE_MS = 3000
 
 const PHASES: Record<Overview['phase'], string> = {
@@ -51,7 +53,22 @@ function teamName(team: TeamBrief | null, source: string | null): string {
   return team?.name ?? source ?? 'To be decided'
 }
 
-function Side({ team, source, score, lead }: { team: TeamBrief | null; source: string | null; score?: number; lead?: boolean }) {
+/** Each team's players by first name ("Krutarth & Het"), so the tiles stay light. */
+export function firstNames(teams: TeamOut[] | undefined): Map<number, string> {
+  return new Map(
+    (teams ?? []).map((t) => [
+      t.id,
+      t.players
+        .map((p) => p.first_name ?? p.name.split(' ')[0])
+        .filter(Boolean)
+        .join(' & '),
+    ]),
+  )
+}
+
+type SideProps = { team: TeamBrief | null; source: string | null; players?: string; score?: number; lead?: boolean }
+
+function Side({ team, source, players, score, lead }: SideProps) {
   return (
     <div className={lead ? 'lv-side lead' : 'lv-side'}>
       {team?.number != null && (
@@ -59,7 +76,10 @@ function Side({ team, source, score, lead }: { team: TeamBrief | null; source: s
           {team.number}
         </span>
       )}
-      <span className="lv-name">{teamName(team, source)}</span>
+      <span className="lv-who">
+        <span className="lv-name">{teamName(team, source)}</span>
+        {players && <span className="lv-players">{players}</span>}
+      </span>
       {score !== undefined && (
         // keyed by the score so the new number pops in after each point
         <span className="lv-score" key={score}>
@@ -97,9 +117,10 @@ function GameClock({ match, now }: { match: Match; now: number }) {
   )
 }
 
-type TileProps = { court: number; match?: Match; nextHere?: Match; now: number }
+type TileProps = { court: number; match?: Match; nextHere?: Match; now: number; crew: Map<number, string> }
 
-function CourtTile({ court, match, nextHere, now }: TileProps) {
+function CourtTile({ court, match, nextHere, now, crew }: TileProps) {
+  const players = (team: TeamBrief | null) => (team ? crew.get(team.id) : undefined)
   const live = match?.status === 'in_progress'
   const style = match ? accent(match.group, match.phase === 'knockout') : undefined
   const head = (
@@ -133,8 +154,8 @@ function CourtTile({ court, match, nextHere, now }: TileProps) {
     return (
       <article className="lv-tile on" style={style} role="region" aria-label={`Court ${court}`}>
         {head}
-        <Side team={match.team_a} source={match.source_a} score={a} lead={a > b} />
-        <Side team={match.team_b} source={match.source_b} score={b} lead={b > a} />
+        <Side team={match.team_a} source={match.source_a} players={players(match.team_a)} score={a} lead={a > b} />
+        <Side team={match.team_b} source={match.source_b} players={players(match.team_b)} score={b} lead={b > a} />
         <GameClock match={match} now={now} />
         {nextHere && (
           <p className="lv-after">
@@ -150,8 +171,8 @@ function CourtTile({ court, match, nextHere, now }: TileProps) {
   return (
     <article className="lv-tile next" style={style} role="region" aria-label={`Court ${court}`}>
       {head}
-      <Side team={match.team_a} source={match.source_a} />
-      <Side team={match.team_b} source={match.source_b} />
+      <Side team={match.team_a} source={match.source_a} players={players(match.team_a)} />
+      <Side team={match.team_b} source={match.source_b} players={players(match.team_b)} />
       <div className="lv-clockline">
         <span className="lv-when">{time(match.scheduled_at)}</span>
         {late && <span className="lv-chip late">Running late · about {time(late)}</span>}
@@ -242,6 +263,7 @@ function useFullscreen(): boolean {
  */
 export default function Live() {
   const { data, receivedAt, error } = useApi<Overview>('/public/overview', null, REFRESH_MS)
+  const crew = firstNames(useApi<TeamOut[]>('/public/teams', null, TEAMS_MS).data)
   const real = useNow()
   const now = venueNow(real, data?.tournament.mock_clock ?? null)
   const idle = useIdle()
@@ -295,7 +317,7 @@ export default function Live() {
             match?.status === 'in_progress'
               ? data.upcoming.find((m) => m.court === court && m.status === 'scheduled' && m.id !== match.id)
               : undefined
-          return <CourtTile key={court} court={court} match={match} nextHere={nextHere} now={now} />
+          return <CourtTile key={court} court={court} match={match} nextHere={nextHere} now={now} crew={crew} />
         })}
       </div>
     )

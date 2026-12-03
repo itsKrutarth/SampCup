@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { match, overview, team } from '../../test/data'
 import { mockApi, renderAt } from '../../test/utils'
-import { shownCourts, timeLeft } from '../Live'
+import { firstNames, shownCourts, timeLeft } from '../Live'
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString()
 const soon = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString()
@@ -47,7 +47,18 @@ describe('live TV board', () => {
       team_a: team(5, 'Lob Stars'),
       team_b: team(6, 'Drop Shots'),
     })
+    const crew = (id: number, name: string, first: string, second: string) => ({
+      ...team(id, name),
+      center: 'North',
+      status: 'active' as const,
+      lunch_start: null,
+      players: [
+        { id: id * 10, name: `${first} Patel`, first_name: first },
+        { id: id * 10 + 1, name: `${second} Shah`, first_name: second },
+      ],
+    })
     mockApi({
+      'GET /public/teams': [crew(1, 'Net Ninjas', 'Aarav', 'Jay Kumar'), crew(2, 'Dink Squad', 'Dev', 'Neel')],
       'GET /public/overview': overview({
         phase: 'group_play',
         announcements: [{ id: 1, title: 'Lunch for Group B', body: 'Main hall', active: true, created_at: '' }],
@@ -68,6 +79,9 @@ describe('live TV board', () => {
     expect(within(one).getByText('Live')).toBeInTheDocument()
     expect(within(one).getByText('Group A · G014')).toBeInTheDocument()
     expect(within(one).getByText('Net Ninjas')).toBeInTheDocument()
+    // the players by first name under each team (a two-word first name stays whole)
+    expect(await within(one).findByText('Aarav & Jay Kumar')).toBeInTheDocument()
+    expect(within(one).getByText('Dev & Neel')).toBeInTheDocument()
     expect(within(one).getByText('7')).toBeInTheDocument()
     expect(within(one).getByText('4')).toBeInTheDocument()
     expect(within(one).getByLabelText('Time left')).toHaveTextContent(/^[67]:\d\d$/)
@@ -79,6 +93,7 @@ describe('live TV board', () => {
 
     const four = screen.getByRole('region', { name: 'Court 4' })
     expect(within(four).getByText('Next')).toBeInTheDocument()
+    expect(within(four).getByText('Aarav & Jay Kumar')).toBeInTheDocument() // the next game too
     expect(within(four).getByText(/Starts in [34]:\d\d/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Court 5' })).getByText(/Running late · about/)).toBeInTheDocument()
 
@@ -166,6 +181,16 @@ describe('live board helpers', () => {
     // the referee's injury stop holds the clock for as long as it lasts
     const stopped = { ...m, stopped_at: new Date(at(100)).toISOString() }
     expect(timeLeft(stopped, at(400))).toBe(620)
+  })
+
+  it('names each team by its players first names', () => {
+    const players = [
+      { id: 1, name: 'Aarav Patel', first_name: 'Aarav' },
+      { id: 2, name: 'Dev Shah' }, // an older server without first_name: the first word
+    ]
+    const names = firstNames([{ ...team(1), center: 'North', status: 'active', lunch_start: null, players }])
+    expect(names.get(1)).toBe('Aarav & Dev')
+    expect(firstNames(undefined).size).toBe(0)
   })
 
   it('keeps all nine courts in place while most are busy', () => {

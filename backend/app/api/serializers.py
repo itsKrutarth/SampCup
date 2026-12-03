@@ -149,7 +149,10 @@ class Lookup:
             "center": team.center,
             "status": team.status,
             "lunch_start": iso(team.lunch_start),
-            "players": [{"id": p.id, "name": p.full_name} for p in members],
+            # first names on their own too, for the venue TV (/live), which shows only those
+            "players": [
+                {"id": p.id, "name": p.full_name, "first_name": p.first_name} for p in members
+            ],
         }
         if admin:
             out["checked_in"] = team.checked_in
