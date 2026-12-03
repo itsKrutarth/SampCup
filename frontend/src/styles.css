@@ -2722,7 +2722,7 @@ button.big {
   min-width: 0;
   min-height: 0;
   font-size: 3vh;
-  font-size: min(12cqh, 5.6cqw);
+  font-size: min(12cqh, 6.5cqw);
 }
 
 .lv-num {
@@ -2754,7 +2754,7 @@ button.big {
   min-width: 1.2em;
   font-family: var(--font-display);
   font-size: 5vh;
-  font-size: min(21cqh, 10cqw);
+  font-size: min(21cqh, 16cqw);
   line-height: 0.85;
   text-align: right;
   color: #fff;
