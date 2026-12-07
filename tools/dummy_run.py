@@ -48,7 +48,7 @@ class Api:
         for attempt in range(8):
             started = time.perf_counter()
             try:
-                with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+                with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
                     status, text = response.status, response.read()
             except urllib.error.HTTPError as exc:
                 status, text = exc.code, exc.read()
@@ -60,7 +60,7 @@ class Api:
             # Like the real app: a busy server (throttled) or a network blip is retried, never fatal.
             if status not in (0, 429, 502, 503, 504) or (status == 429 and b"Too many tries" in text):
                 break
-            time.sleep(0.5 * 2**attempt)
+            time.sleep(min(2.0, 0.5 * 2**attempt))  # short: a fast mock clock turns waits into lateness
         payload = json.loads(text) if text else None
         if status not in ok:
             raise AssertionError(f"{method} {path} -> {status} {payload}")

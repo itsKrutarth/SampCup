@@ -17,6 +17,7 @@ import argparse
 import datetime as dt
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -92,6 +93,25 @@ def main() -> None:
     print(
         f"  ..  playing to {args.until} at {args.speed:g}x ({(deadline - wall) / 60:.1f} real min)"
     )
+
+    def report() -> None:  # progress every 20 seconds, to spot a stall at once
+        while time.time() < deadline:
+            time.sleep(20)
+            from app.models import Match
+
+            matches = mock.backend_store(args.table).all(Match)
+            done = sum(m.status == "completed" for m in matches)
+            due = [
+                m
+                for m in matches
+                if m.status == "scheduled" and m.scheduled_at <= site_now(args.table)
+            ]
+            print(
+                f"  ..  {site_now(args.table):%H:%M} mock: {done} games done, {len(due)} due and waiting",
+                flush=True,
+            )
+
+    threading.Thread(target=report, daemon=True).start()
     with ThreadPoolExecutor(9) as pool:
         played = sum(
             pool.map(
