@@ -269,7 +269,7 @@ describe('schedule tab', () => {
         state = summary()
         return null
       },
-      'POST /admin/delays': { moved: 12, warnings: ['G150 now overlaps Sabha'] },
+      'POST /admin/delays': { moved: 12, lunches: 9, warnings: ['G150 now overlaps Sabha'] },
       'PATCH /admin/matches/1': ({ body }: { body: { court?: number } }) =>
         body.court ? { ...match({ court: 5 }), warnings: [] } : { ...match({ scheduled_at: '2026-12-12T15:13:00+00:00' }), warnings: ['Court 1 also has G002 at 10:17 AM'] },
     })
@@ -293,7 +293,7 @@ describe('schedule tab', () => {
     await user.type(screen.getByLabelText('From (venue time)'), '14:00')
     await user.type(screen.getByLabelText('Minutes (negative to pull earlier)'), '15')
     await user.click(screen.getByRole('button', { name: 'Shift games' }))
-    expect(await screen.findByText('Moved 12 games. Check: G150 now overlaps Sabha')).toBeInTheDocument()
+    expect(await screen.findByText("Moved 12 games and 9 teams' lunches. Check: G150 now overlaps Sabha")).toBeInTheDocument()
     expect(sent('POST', '/admin/delays')[0].body).toEqual({ minutes: 15, from_time: '2026-12-12T19:00:00.000Z' })
     expect(screen.getByLabelText('Court for G002')).toBeDisabled()
     await user.selectOptions(screen.getByLabelText('Court for G001'), '5')

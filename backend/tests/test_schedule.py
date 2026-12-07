@@ -169,6 +169,35 @@ def test_running_behind_shifts_later_games_and_warns(
     assert naive.status_code == 400
 
 
+def test_running_behind_moves_the_lunches_with_the_games(store: Store) -> None:
+    """On game day (2026-12-06) the games moved 40 minutes and the lunches stayed."""
+    seeded(store, 34)
+    noon = datetime(2026, 12, 6, 17, 0, tzinfo=UTC)
+    teams = sorted((t for t in store.all(Team) if t.team_number), key=lambda t: t.id)
+    under_way, at_start, later, no_lunch = teams[:4]
+    under_way.lunch_start = noon - timedelta(minutes=17)
+    at_start.lunch_start = noon
+    later.lunch_start = noon + timedelta(minutes=51)
+    no_lunch.lunch_start = None
+    store.save_many([under_way, at_start, later, no_lunch])
+    before = {t.id: t.lunch_start for t in store.all(Team)}
+    expected = sum(1 for at in before.values() if at is not None and at >= noon)
+
+    result = schedule.apply_delay(store, 40, noon, "admin")
+    after = {t.id: t.lunch_start for t in store.all(Team)}
+    assert result["lunches"] == expected
+    assert after[under_way.id] == noon - timedelta(minutes=17)  # already under way: stays
+    assert after[at_start.id] == noon + timedelta(minutes=40)
+    assert after[later.id] == noon + timedelta(minutes=91)
+    assert after[no_lunch.id] is None
+    moved = [i for i, at in before.items() if at is not None and at >= noon]
+    assert all(after[i] == before[i] + timedelta(minutes=40) for i in moved)  # type: ignore[operator]
+
+    # pulling the games back earlier pulls those lunches back too
+    schedule.apply_delay(store, -40, noon + timedelta(minutes=40), "admin")
+    assert {t.id: t.lunch_start for t in store.all(Team)} == before
+
+
 def test_a_game_that_starts_while_shifting_keeps_its_time(
     store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:

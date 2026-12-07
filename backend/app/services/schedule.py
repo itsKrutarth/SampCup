@@ -210,7 +210,9 @@ def set_time(store: Store, match_id: int, at: datetime) -> tuple[Match, list[str
 
 
 def apply_delay(store: Store, minutes: int, from_time: datetime, by: str) -> dict[str, object]:
-    """Push every not-yet-started game at or after `from_time` by `minutes`."""
+    """Push every not-yet-started game at or after `from_time` by `minutes`, and every team's
+    lunch at or after `from_time` with them (owner, 2026-12-07: on game day the games moved
+    and the lunches stayed, so a team's lunch could land on its next game)."""
     if minutes == 0 or not -60 <= minutes <= 120:
         raise ServiceError("Delay must be between -60 and 120 minutes, and not 0")
     tournament = get_tournament(store)
@@ -227,6 +229,13 @@ def apply_delay(store: Store, minutes: int, from_time: datetime, by: str) -> dic
                 moved.append(match)
             except Conflict:
                 skipped += 1
+    teams = store.all(Team)
+    lunches = []
+    for team in teams:
+        if team.lunch_start is not None and team.lunch_start >= from_time:
+            team.lunch_start += shift
+            lunches.append(team)
+    store.save_many(lunches)
     store.save(
         Delay(
             id=store.next_id(Delay),
@@ -236,7 +245,7 @@ def apply_delay(store: Store, minutes: int, from_time: datetime, by: str) -> dic
             created_by=by,
         )
     )
-    numbered = sum(t.team_number is not None for t in store.all(Team))
+    numbered = sum(t.team_number is not None for t in teams)
     template = load_template(numbered)
     game = timedelta(minutes=template["game_minutes"])
     day = tournament.event_date
@@ -252,4 +261,4 @@ def apply_delay(store: Store, minutes: int, from_time: datetime, by: str) -> dic
             warnings.append(f"{match.code} now ends after 6:40 PM")
     if skipped:
         warnings.append(f"{skipped} game(s) started while shifting and kept their time")
-    return {"moved": len(moved), "warnings": warnings}
+    return {"moved": len(moved), "lunches": len(lunches), "warnings": warnings}

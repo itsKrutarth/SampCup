@@ -8,7 +8,8 @@ import type { Match } from '../../lib/types'
 import { Message, useAction } from './common'
 import type { Summary } from './Overview'
 
-type DelayResult = { moved: number; warnings: string[] }
+// lunches: how many teams' lunches moved with the games
+type DelayResult = { moved: number; lunches?: number; warnings: string[] }
 /** The Round of 16 as the standings fill it; each game shows once an admin confirms it. */
 type BracketView = { confirmed: string[]; confirmed_at: string | null; confirmed_by: string; ready: string[]; games: Match[] }
 type Moved = Match & { warnings: string[] }
@@ -44,7 +45,7 @@ export default function ScheduleAdmin() {
       from_time: venueTimeToIso(t?.event_date ?? '', String(form.get('from'))),
     }
     await act('/admin/delays', 'POST', body, (r: DelayResult) =>
-      `Moved ${r.moved} games.${r.warnings.length ? ` Check: ${r.warnings.join('; ')}` : ''}`,
+      `Moved ${r.moved} games${r.lunches ? ` and ${r.lunches} teams' lunches` : ''}.${r.warnings.length ? ` Check: ${r.warnings.join('; ')}` : ''}`,
     )
   }
   // one game to a new time: the games after it on its court, and its teams' next games, follow
