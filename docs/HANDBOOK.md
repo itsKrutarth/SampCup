@@ -73,19 +73,23 @@ infrastructure through Terraform.
 
 ## 2. State at shutdown (2026-12-07)
 
-- **Live** at https://sampcup.com until the owner tears it down (see §23).
-- **Code:** `origin/main`, last deployed commit `743947d` (2026-12-07). CI green.
-- **Local clone:** `~/dev/SampCup` (not the OneDrive folder, which is a stale copy). The
-  local working branch at the end was `feature/live-page`, which tracks `origin/main`; the
-  local `main` branch is old. Push with `git push origin HEAD:main` from that branch, or
-  first run `git checkout main && git reset --hard origin/main`.
-- **Data:** the production table `sampcup-prod` holds the real day (players, teams, 153
-  games, audit). Snapshots of the table are in `~/dev/sampcup-snapshot-*.json` on the owner's
-  Mac (chmod 600, real personal data, never in git).
-- **Uncommitted:** small edits to `tools/dummy_run.py` and `tools/mock_steps.py` in the local
-  clone (mock tooling; review before committing or discard).
-- **Alarm email:** the SNS topic has no subscriber (it was unsubscribed). Terraform plans want
-  to re-create `aws_sns_topic_subscription.email`; the last deploy used `-target` to skip it.
+**Everything was shut down on 2026-12-07, at the owner's request.**
+
+- **AWS: nothing remains.** All three Terraform layers were destroyed: the app (site,
+  CloudFront, Lambda, DynamoDB with all data, alarms, dashboard), the foundation (Route 53 zone,
+  certificate, log group) and the bootstrap state bucket. Leftovers from early console tests
+  (a test Lambda role and policy, an RDS monitoring role, two log groups, Resource Explorer
+  indexes) were deleted too. Only AWS's built-in Support and TrustedAdvisor roles remain
+  (every account has them), and the owner was to delete the CLI user `mac` in the console.
+- **Data: not kept** by decision. The tournament's record is the **backup Google Sheet**
+  (§15), which kept its last copy of the finished day. All table snapshots were deleted.
+- **Domain:** sampcup.com stays registered at Namecheap, but its nameservers still point to the
+  deleted Route 53 zone, so it no longer resolves. Set them back to Namecheap's own DNS (or let
+  the domain lapse) before reusing it.
+- **Code:** everything is on GitHub `main` (last app deploy was commit `743947d`). The laptop
+  clone in `~/dev` was deleted; the old copy in the shared OneDrive folder was left alone.
+- **To run it again** there is no state to resume: follow "New AWS account" in §23 (bootstrap,
+  foundation, deploy), then create an admin and start fresh.
 
 ---
 
@@ -1310,7 +1314,8 @@ lapse). The state bucket has `prevent_destroy`; empty and delete it by hand-edit
 lifecycle rule only if the AWS account itself is being closed. Renew or drop the **domain at
 Namecheap** (yearly).
 
-**Bringing it back** (same account):
+**Bringing it back** (only while the foundation and state bucket still exist; after the
+final shutdown of 2026-12-07, use "New AWS account" below):
 1. `infra/deploy.sh apply` (one person runs it). 2. `python tools/snapshot.py restore <file>`
 (brings back players, teams, staff with their logins). 3. Verify the site. A fresh table has
 only a default TOURNAMENT item until restored. For a fresh start instead:
