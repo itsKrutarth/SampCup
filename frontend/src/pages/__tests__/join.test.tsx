@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import type { PartnerRequest, PlayerLite } from '../../lib/types'
-import { teamPage } from '../../test/data'
+import { match, teamPage } from '../../test/data'
 import { fail, mockApi, PLAYER, renderAt } from '../../test/utils'
 
 const p = (id: number, first: string, state: PlayerLite['state'] = 'free'): PlayerLite => ({
@@ -145,6 +145,24 @@ describe('the player page', () => {
     const mine = await screen.findByRole('region', { name: 'My team' })
     expect(await within(mine).findByText('Aarav Tester & Dev Renamed')).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/public/teams/1')?.headers).not.toHaveProperty('Authorization')
+  })
+
+  it('names the players of the teams they play', async () => {
+    const lob = { id: 3, name: 'Lob Stars', number: 3, group: 'A' }
+    const game = match({ id: 9, code: 'G020', team_b: lob })
+    const team = teamPage({ matches: [game], next_match: game })
+    const lobCrew = [
+      { id: 5, name: 'Om Patel', first_name: 'Om' },
+      { id: 6, name: 'Raj Shah' }, // no first_name (an older server): the first word
+    ]
+    mockApi({
+      'GET /player/me': page({ team }),
+      'GET /public/teams/1': team,
+      'GET /public/teams': [{ ...lob, center: 'North', status: 'active', lunch_start: null, players: lobCrew }],
+    })
+    renderAt('/my-team', PLAYER)
+    const next = await screen.findByRole('region', { name: 'Next game' })
+    expect(await within(next).findByText('Om & Raj')).toBeInTheDocument()
   })
 
   it('shows refused invitations and lets the sender cancel', async () => {

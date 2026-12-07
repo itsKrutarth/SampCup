@@ -12,14 +12,30 @@ export function teamLabel(team: TeamBrief | null, source: string | null): string
   return source ?? 'To be decided'
 }
 
-export default function MatchCard({ match, highlight }: { match: Match; highlight?: number }) {
+type Props = {
+  match: Match
+  highlight?: number
+  /** Players' first names by team id: shown under each team name (a player's own games: who they play). */
+  players?: Map<number, string>
+}
+
+export default function MatchCard({ match, highlight, players }: Props) {
   const scored = match.score_a !== null && match.score_b !== null
   const side = (team: TeamBrief | null, source: string | null, score: number | null) => {
     const won = Boolean(match.winner_id && team?.id === match.winner_id)
+    const names = team ? players?.get(team.id) : undefined
+    const label = <span className={team ? 'name' : 'name tbd'}>{team ? team.name : (source ?? 'To be decided')}</span>
     return (
       <div className={['side', won ? 'winner' : '', highlight && team?.id === highlight ? 'mine' : ''].join(' ')}>
         {team ? <TeamAvatar team={team} /> : <span className="avatar">?</span>}
-        <span className={team ? 'name' : 'name tbd'}>{team ? team.name : (source ?? 'To be decided')}</span>
+        {names ? (
+          <span className="who">
+            {label}
+            <span className="players">{names}</span>
+          </span>
+        ) : (
+          label
+        )}
         {won && <Check size={16} aria-label="Winner" />}
         {scored && <span className="score">{score}</span>}
       </div>

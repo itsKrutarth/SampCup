@@ -977,6 +977,27 @@ a {
   font-style: italic;
 }
 
+/* a team name with its players' first names under it (a player's own games) */
+.side .who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side .who .name {
+  flex: none;
+}
+
+.side .players {
+  overflow: hidden;
+  font-size: 0.82rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .side.winner .name {
   font-weight: 800;
 }

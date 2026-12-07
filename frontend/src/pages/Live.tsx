@@ -7,6 +7,7 @@ import { accent, TAGLINE } from '../lib/brand'
 import { MockClockContext, useNow, venueNow } from '../lib/clock'
 import { clock, dateLong, time } from '../lib/format'
 import { useApi } from '../lib/live'
+import { firstNames } from '../lib/players'
 import type { Announcement, Match, Overview, TeamBrief, TeamOut } from '../lib/types'
 
 // the same game clock as the referee's timer (Judge.tsx): 12 minutes, a 30-second timeout each
@@ -53,18 +54,7 @@ function teamName(team: TeamBrief | null, source: string | null): string {
   return team?.name ?? source ?? 'To be decided'
 }
 
-/** Each team's players by first name ("Krutarth & Het"), so the tiles stay light. */
-export function firstNames(teams: TeamOut[] | undefined): Map<number, string> {
-  return new Map(
-    (teams ?? []).map((t) => [
-      t.id,
-      t.players
-        .map((p) => p.first_name ?? p.name.split(' ')[0])
-        .filter(Boolean)
-        .join(' & '),
-    ]),
-  )
-}
+export { firstNames }
 
 type SideProps = { team: TeamBrief | null; source: string | null; players?: string; score?: number; lead?: boolean }
 

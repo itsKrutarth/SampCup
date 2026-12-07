@@ -8,6 +8,7 @@ import TeamAvatar from '../components/TeamAvatar'
 import { accent } from '../lib/brand'
 import { clock, time } from '../lib/format'
 import { useApi } from '../lib/live'
+import { useTeamPlayers } from '../lib/players'
 import type { TeamPage as Team } from '../lib/types'
 
 const ORDINAL = ['', '1st', '2nd', '3rd']
@@ -26,6 +27,8 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 
 export function TeamDetails({ team }: { team: Team }) {
   const s = team.standing
+  // who they play: each team's players by first name under its name (owner, 2026-12-07)
+  const players = useTeamPlayers()
   return (
     <>
       <section className="team-hero" style={accent(team.group)}>
@@ -78,14 +81,14 @@ export function TeamDetails({ team }: { team: Team }) {
       {team.next_match && (
         <section aria-label="Next game">
           <h2>Next game</h2>
-          <MatchCard match={team.next_match} highlight={team.id} />
+          <MatchCard match={team.next_match} highlight={team.id} players={players} />
         </section>
       )}
       <h2>All games</h2>
       {team.matches.length === 0 && <p className="info">Your games appear here after the draw.</p>}
       <div className="matches">
         {team.matches.map((m) => (
-          <MatchCard key={m.id} match={m} highlight={team.id} />
+          <MatchCard key={m.id} match={m} highlight={team.id} players={players} />
         ))}
       </div>
     </>

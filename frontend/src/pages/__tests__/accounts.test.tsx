@@ -174,6 +174,42 @@ describe('home page states', () => {
     expect(screen.queryByRole('region', { name: 'Your game' })).not.toBeInTheDocument()
   })
 
+  it("shows who a player plays: each team's players by first name, on their own games only", async () => {
+    const mine = team(1, 'Net Ninjas')
+    const them = team(2, 'Dink Squad')
+    const lob = team(3, 'Lob Stars')
+    const crew = (t: typeof mine, first: string, second: string) => ({
+      ...t,
+      center: 'North',
+      status: 'active' as const,
+      lunch_start: null,
+      players: [
+        { id: t.id * 10, name: `${first} Patel`, first_name: first },
+        { id: t.id * 10 + 1, name: `${second} Shah`, first_name: second },
+      ],
+    })
+    mockApi({
+      'GET /player/me': { player: {}, team: teamPage(), incoming: [], outgoing: null },
+      'GET /public/teams': [crew(mine, 'Aarav', 'Dev'), crew(them, 'Neel', 'Jay Kumar'), crew(lob, 'Om', 'Raj')],
+      'GET /public/schedule?team=1': [
+        match({ id: 2, code: 'G009', team_a: mine, team_b: them }),
+        match({ id: 3, code: 'G020', team_a: lob, team_b: mine }),
+      ],
+      'GET /public/schedule': [match({ id: 7, code: 'G007', team_a: them, team_b: lob })],
+    })
+    const user = userEvent.setup()
+    renderAt('/schedule', PLAYER)
+    const game = await screen.findByRole('region', { name: 'Your game' })
+    expect(await within(game).findByText('Neel & Jay Kumar')).toBeInTheDocument()
+    expect(within(game).getByText('Aarav & Dev')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Your next games' })).getByText('Om & Raj')).toBeInTheDocument()
+    // everyone's schedule stays as it was: team names only
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Team' }), 'All teams')
+    expect(await screen.findByRole('heading', { name: 'Schedule' })).toBeInTheDocument()
+    expect(await screen.findByText('Lob Stars')).toBeInTheDocument()
+    expect(screen.queryByText('Om & Raj')).not.toBeInTheDocument()
+  })
+
   it('works before the date is set and when registration is closed', async () => {
     mockApi({
       'GET /public/overview': overview({

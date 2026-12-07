@@ -8,7 +8,8 @@ import { accent } from '../lib/brand'
 import { time } from '../lib/format'
 import { useApi } from '../lib/live'
 import { useMyTeam } from '../lib/myteam'
-import type { Match, TeamBrief } from '../lib/types'
+import { firstNames } from '../lib/players'
+import type { Match, TeamOut } from '../lib/types'
 
 // "team=all" lets a logged-in player see every team (their own team is their default)
 const ALL = 'all'
@@ -28,7 +29,7 @@ export default function Schedule() {
   // wait for a player's team, so they never see everyone's games flash by first
   const { data, loading, error } = useApi<Match[]>(findingMine ? null : `/public/schedule?${query}`)
   // the team list barely changes and CloudFront caches it, so a slow refresh is plenty
-  const teams = useApi<TeamBrief[]>('/public/teams', null, 60_000)
+  const teams = useApi<TeamOut[]>('/public/teams', null, 60_000)
   // only drawn teams have a number, and the number is what the schedule filters on
   const picks = (teams.data ?? [])
     .filter((t) => t.number !== null)
@@ -41,6 +42,8 @@ export default function Schedule() {
   }
   const group = params.get('group') ?? ''
   const mineShown = mine !== null && team === String(mine.number)
+  // a player's own day shows who they play: each team's players by first name (owner, 2026-12-07)
+  const players = mineShown ? firstNames(teams.data) : undefined
   const all = data ?? []
   // a player's own game is on top (YourGame), so it is not repeated below
   const featured = mineShown ? (all.find((m) => m.status === 'in_progress') ?? all.find((m) => m.status === 'scheduled')) : undefined
@@ -95,19 +98,31 @@ export default function Schedule() {
           </h2>
           <div className="matches">
             {live.map((m) => (
-              <MatchCard key={m.id} match={m} highlight={mine?.id} />
+              <MatchCard key={m.id} match={m} highlight={mine?.id} players={players} />
             ))}
           </div>
         </section>
       )}
-      {coming.length > 0 && <Part title={mineShown ? 'Your next games' : 'Coming up'} matches={coming} highlight={mine?.id} />}
-      {done.length > 0 && <Part title="Completed" matches={done} highlight={mine?.id} />}
+      {coming.length > 0 && (
+        <Part title={mineShown ? 'Your next games' : 'Coming up'} matches={coming} highlight={mine?.id} players={players} />
+      )}
+      {done.length > 0 && <Part title="Completed" matches={done} highlight={mine?.id} players={players} />}
     </>
   )
 }
 
 /** One part of the day (coming up, or completed), by time slot in the order given. */
-function Part({ title, matches, highlight }: { title: string; matches: Match[]; highlight?: number }) {
+function Part({
+  title,
+  matches,
+  highlight,
+  players,
+}: {
+  title: string
+  matches: Match[]
+  highlight?: number
+  players?: Map<number, string>
+}) {
   const slots: [string, Match[]][] = []
   for (const match of matches) {
     const at = time(match.scheduled_at)
@@ -125,7 +140,7 @@ function Part({ title, matches, highlight }: { title: string; matches: Match[]; 
           </h3>
           <div className="matches">
             {slot.map((m) => (
-              <MatchCard key={m.id} match={m} highlight={highlight} />
+              <MatchCard key={m.id} match={m} highlight={highlight} players={players} />
             ))}
           </div>
         </section>
